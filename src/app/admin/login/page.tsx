@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
-import { ShieldCheck, Lock, AlertCircle } from "lucide-react";
+import { BrandMark } from "@/components/public/BrandMark";
+import { Lock, AlertCircle } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -122,8 +123,8 @@ export default function AdminLoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-sm p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-11 w-11 rounded-xl bg-[#1e3a8a] text-white flex items-center justify-center">
-            <ShieldCheck className="h-6 w-6" />
+          <div className="h-11 w-11 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+            <BrandMark className="h-6 w-7" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">Admin CMS Login</h1>

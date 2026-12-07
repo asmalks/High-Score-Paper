@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { NavItem, SiteSettings } from "@/lib/data/public-queries";
 import { SearchBar } from "@/components/public/SearchBar";
+import { BrandMark } from "@/components/public/BrandMark";
 import { Menu, X, ChevronDown, Search } from "lucide-react";
 
 export function SiteHeader({
@@ -41,12 +42,7 @@ export function SiteHeader({
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <span
-              aria-hidden="true"
-              className="h-8 w-8 rounded-xl bg-[#10b981] text-white flex items-center justify-center font-extrabold text-xs tracking-tight"
-            >
-              HP
-            </span>
+            <BrandMark className="h-6 w-7 shrink-0" />
             <span className="text-[15px] font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
               {settings.site_name}
             </span>

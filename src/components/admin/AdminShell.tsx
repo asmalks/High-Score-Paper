@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { AdminContext } from "@/lib/auth/rbac";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
+import { BrandMark } from "@/components/public/BrandMark";
 import {
   LayoutDashboard,
   Bell,
@@ -119,11 +120,14 @@ export function AdminShell({ admin, children }: { admin: AdminContext; children:
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#0f172a] text-slate-200 w-64">
       <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-        <div>
-          <span className="text-sm font-bold tracking-wide text-white block">CMS Console</span>
-          <span className="text-xs text-emerald-400 font-medium">
-            {admin.role === "super_admin" ? "Super Admin" : "Content Manager"}
-          </span>
+        <div className="flex items-center gap-2.5">
+          <BrandMark inverted className="h-6 w-7 shrink-0" />
+          <div>
+            <span className="text-sm font-bold tracking-wide text-white block">CMS Console</span>
+            <span className="text-xs text-emerald-400 font-medium">
+              {admin.role === "super_admin" ? "Super Admin" : "Content Manager"}
+            </span>
+          </div>
         </div>
         <button
           type="button"

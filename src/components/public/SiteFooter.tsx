@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { NavItem, SiteSettings } from "@/lib/data/public-queries";
+import { BrandMark } from "@/components/public/BrandMark";
 
 export function SiteFooter({
   settings,
@@ -16,13 +17,8 @@ export function SiteFooter({
     <footer className="bg-white text-slate-600 border-t border-slate-100 mt-12 pb-16 lg:pb-0">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-7 w-7 rounded-lg bg-[#10b981] text-white flex items-center justify-center font-extrabold text-[11px]"
-            >
-              HP
-            </span>
+          <div className="flex items-center gap-2.5">
+            <BrandMark className="h-5 w-6 shrink-0" />
             <span className="text-base font-extrabold text-slate-900 tracking-tight">
               {settings.site_name}
             </span>

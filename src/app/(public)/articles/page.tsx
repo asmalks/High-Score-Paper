@@ -28,7 +28,6 @@ export default async function ArticlesIndexPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Resources"
         title="Articles &amp; Preparation Guides"
         description="Actionable preparation strategies, subject guides, time management plans, and exam analysis."
         breadcrumbs={[

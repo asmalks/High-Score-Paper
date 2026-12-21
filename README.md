@@ -13,17 +13,25 @@ Built according to [Product details.md](./Product%20details.md) (Master PRD v1.0
    - `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_GSC_VERIFICATION`
    - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_ALERT_EMAIL`
    - `EXTERNAL_CRM_WEBHOOK_URL`, `EXTERNAL_CRM_WEBHOOK_SECRET`
-   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
+   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (required once Supabase is connected: public forms refuse submissions without them)
+   - `PREVIEW_ADMIN_PASSCODE` (only for a deployed preview without Supabase; 12+ characters. Without it, preview admin is off in production)
 
 ## 2. Database Migrations & Seed Data
 
-Apply the 5 version-controlled SQL migrations in `supabase/migrations/` in order via Supabase SQL Editor or Supabase CLI:
+Apply the 12 version-controlled SQL migrations in `supabase/migrations/` in order via Supabase SQL Editor or Supabase CLI:
 
 1. `0001_extensions_and_system.sql` — Extensions, RBAC tables, audit logs, settings, navigation, homepage sections, geography, taxonomies, SEO, redirects, and future-ready isolated tables.
 2. `0002_notifications_and_exams.sql` — Permanent exams, stages, eligibility, patterns, notifications, vacancies, dates, fees, documents, and update history.
 3. `0003_syllabus_pyqs_and_content.sql` — Versioned syllabus hierarchy, PYQs, study materials, authors, articles, daily & monthly current affairs, and FAQs.
 4. `0004_business_search_and_rls.sql` — Lead campaigns, leads, courses, promo banners, ads, PostgreSQL Full-Text Search triggers + `global_search` RPC, Row Level Security policies on all tables, and 4 Storage buckets.
 5. `0005_seed_structural_data.sql` — Seeds `super_admin` & `content_manager` roles, all 28 Indian States, all 8 Union Territories, 9 qualifications, employment types, categories, ad placements, navigation, homepage sections, and default policy pages.
+6. `0006_content_manager_full_access.sql` — Content Managers get full content control (navigation, pages, SEO, ads, leads, publish, archive). Super Admin keeps admin accounts, settings, audit log and permanent lead deletion.
+7. `0007_correction_reports.sql` — "Report incorrect information" submissions, reviewed in Admin → Error Reports.
+8. `0008_exam_roadmap_fields.sql` — Complete Exam Roadmap fields (attempts, salary, interview, cut-offs, optional subjects, mock tests, verification) and the 9 beginner exam categories.
+9. `0009_calendar_events.sql` — Exam calendar dates from official annual calendars (UPSC, SSC, Kerala PSC programme), managed in Admin → Exam Calendar.
+10. `0010_gk_interview_community.sql` — GK library notes, Interview Corner guides and candidate experiences (private contact details; served only through the app with the service-role key), and community channel links.
+11. `0011_content_intake.sql` — Content intake board, verification record on notifications (who checked it, when, which items), and who last checked each official source. Clears earlier automatic "verified" stamps.
+12. `0012_security_hardening.sql` — Rate-limit table and `hit_rate_limit` (service role only), and `save_notification`, which saves a notification with its vacancies, dates, fees, eligibility, documents, qualifications, exam link and update entry in one transaction.
 
 ## 3. Creating Your First Super Admin
 
@@ -45,3 +53,5 @@ npm run lint       # ESLint check
 npm run test       # Run Vitest unit & security tests
 npm run build      # Production build
 ```
+
+`npm run test` also applies every migration to an in-memory Postgres (PGlite, a dev dependency) and checks the database functions and row security. If you add a column to a table the admin edits, regenerate the admin API field whitelist with `UPDATE_ENTITY_COLUMNS=1 npx vitest run tests/db/entity-columns.test.ts`.

@@ -12,7 +12,7 @@ interface PromoBannerProps {
 
 export function PromoBanner({
   title = "Start Your Structured Exam Preparation Today",
-  subtitle = "Explore verified preparation batches, topic-wise notes, and direct mentorship tailored to your target exam.",
+  subtitle = "Preparation batches, topic-wise notes and mentorship for your target exam.",
   primaryLabel = "Explore Courses",
   primaryUrl = "/courses",
   secondaryLabel = "Talk to a Mentor",

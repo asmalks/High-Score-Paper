@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { PREVIEW_COOKIE, readPreviewSession } from "@/lib/auth/preview-session";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -45,7 +46,8 @@ const FULL_PERMISSIONS: AdminPermissions = {
 export async function getCurrentAdmin(): Promise<AdminContext | null> {
   if (!isSupabaseConfigured()) {
     const cookieStore = await cookies();
-    const previewRole = cookieStore.get("preview_admin_role")?.value;
+    // Signed, expiring, and switched off on deployed builds without a passcode.
+    const previewRole = readPreviewSession(cookieStore.get(PREVIEW_COOKIE)?.value);
     if (previewRole === "super_admin") {
       return {
         id: "preview-super-admin",
@@ -67,9 +69,9 @@ export async function getCurrentAdmin(): Promise<AdminContext | null> {
         mfaRequired: false,
         permissions: {
           can_publish: true,
-          can_archive: false,
+          can_archive: true,
           can_manage_leads: true,
-          can_manage_ads: false,
+          can_manage_ads: true,
           can_manage_seo: true,
           can_manage_homepage: true,
         },
@@ -115,12 +117,12 @@ export async function getCurrentAdmin(): Promise<AdminContext | null> {
     roleSlug === "super_admin"
       ? FULL_PERMISSIONS
       : {
-          can_publish: Boolean(permsRow?.can_publish),
-          can_archive: Boolean(permsRow?.can_archive),
+          can_publish: permsRow?.can_publish ?? true,
+          can_archive: permsRow?.can_archive ?? true,
           can_manage_leads: permsRow?.can_manage_leads ?? true,
-          can_manage_ads: Boolean(permsRow?.can_manage_ads),
+          can_manage_ads: permsRow?.can_manage_ads ?? true,
           can_manage_seo: permsRow?.can_manage_seo ?? true,
-          can_manage_homepage: Boolean(permsRow?.can_manage_homepage),
+          can_manage_homepage: permsRow?.can_manage_homepage ?? true,
         };
 
   return {

@@ -1,38 +1,31 @@
 import { JobsListingTemplate } from "@/components/public/JobsListingTemplate";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { hasActiveListingQuery, type RawSearchParams } from "@/lib/notifications/listing-params";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = buildPageMetadata({
-  title: "All Government Job Notifications",
-  description: "Browse active, upcoming, exam-scheduled, and archived Central and State government recruitment notifications.",
-  path: "/notifications",
-});
+type SearchParams = Promise<RawSearchParams>;
 
-export default async function NotificationsIndexPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const sp = await searchParams;
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  return buildPageMetadata({
+    title: "All Government Job Notifications",
+    description: "Browse active, upcoming, exam-scheduled, and archived Central and State government recruitment notifications.",
+    path: "/notifications",
+    noIndex: hasActiveListingQuery(await searchParams),
+  });
+}
+
+export default async function NotificationsIndexPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <JobsListingTemplate
       title="Latest Government Recruitment Notifications"
-      description="Comprehensive directory of verified Central Government, State PSC, Railway, Banking, and Defence notifications."
+      description="Central government, State PSC, railway, banking and defence notifications, each linked to its official PDF."
       basePath="/notifications"
       breadcrumbs={[
         { name: "Home", path: "/" },
         { name: "Notifications", path: "/notifications" },
       ]}
-      filters={{
-        jurisdiction: typeof sp.jurisdiction === "string" ? (sp.jurisdiction as "central" | "state" | "ut") : undefined,
-        stateSlug: typeof sp.state === "string" ? sp.state : undefined,
-        categorySlug: typeof sp.category === "string" ? sp.category : undefined,
-        qualificationSlug: typeof sp.qualification === "string" ? sp.qualification : undefined,
-        lifecycleStatus: typeof sp.status === "string" ? sp.status : undefined,
-        q: typeof sp.q === "string" ? sp.q : undefined,
-        page: typeof sp.page === "string" ? Number(sp.page) : 1,
-      }}
+      searchParams={await searchParams}
     />
   );
 }

@@ -1,22 +1,9 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { leadSubmissionSchema } from "@/lib/validators/schemas";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getServerEnv, isSupabaseConfigured } from "@/lib/env";
 import { getPreviewDb, persistPreviewDb, newPreviewUuid } from "@/lib/preview/local-store";
-
-// Sliding-window rate limit per IP hash (max 6 submissions per 10 minutes)
-const rateMap = new Map<string, number[]>();
-
-function isRateLimited(ipHash: string): boolean {
-  const now = Date.now();
-  const windowMs = 10 * 60 * 1000;
-  const recent = (rateMap.get(ipHash) ?? []).filter((ts) => now - ts < windowMs);
-  if (recent.length >= 6) return true;
-  recent.push(now);
-  rateMap.set(ipHash, recent);
-  return false;
-}
+import { BOT_CHECK_FAILED, checkRateLimit, hashRequestIp, verifyTurnstile } from "@/lib/security/request-guard";
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,33 +23,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ submitted: true });
     }
 
-    // 2. Rate limiting
-    const rawIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    const ipHash = crypto.createHash("sha256").update(rawIp).digest("hex").slice(0, 24);
-    if (isRateLimited(ipHash)) {
+    // 2. Rate limiting (max 6 submissions per 10 minutes per network)
+    const ipHash = hashRequestIp(req);
+    if (await checkRateLimit(`leads:${ipHash}`, 6, 10 * 60 * 1000)) {
       return NextResponse.json(
         { error: "Too many submissions from your network. Please wait a few minutes." },
         { status: 429 }
       );
     }
 
-    const serverEnv = getServerEnv();
-
-    // 3. Optional Turnstile verification if configured
-    if (serverEnv.turnstileSecretKey && input.turnstile_token) {
-      const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          secret: serverEnv.turnstileSecretKey,
-          response: input.turnstile_token,
-        }),
-      });
-      const verifyJson = await verifyRes.json();
-      if (!verifyJson.success) {
-        return NextResponse.json({ error: "Bot verification failed." }, { status: 400 });
-      }
+    // 3. Bot check: required whenever it's configured; leaving the token out no longer skips it.
+    if (!(await verifyTurnstile(input.turnstile_token))) {
+      return NextResponse.json({ error: BOT_CHECK_FAILED }, { status: 400 });
     }
+
+    const serverEnv = getServerEnv();
 
     if (!isSupabaseConfigured()) {
       const db = getPreviewDb();

@@ -27,7 +27,6 @@ export default async function ExamPreviousPapersPage({ params }: { params: Promi
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="PYQ Archive"
         title={`${examData.exam.title} — Previous Papers`}
         description="Year-wise question papers and official answer keys."
         breadcrumbs={[

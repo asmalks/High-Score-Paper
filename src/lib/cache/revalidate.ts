@@ -13,7 +13,11 @@ export type RevalidationScope =
   | "settings"
   | "ads"
   | "courses"
-  | "pages";
+  | "pages"
+  | "calendar"
+  | "gk"
+  | "interview"
+  | "community";
 
 export function revalidateContent(scope: RevalidationScope, specificPath?: string) {
   revalidateTag(scope);
@@ -22,6 +26,7 @@ export function revalidateContent(scope: RevalidationScope, specificPath?: strin
   switch (scope) {
     case "notifications":
       revalidatePath("/");
+      revalidatePath("/exam-calendar");
       revalidatePath("/notifications");
       revalidatePath("/government-jobs");
       revalidatePath("/government-jobs/central");
@@ -30,6 +35,19 @@ export function revalidateContent(scope: RevalidationScope, specificPath?: strin
     case "exams":
       revalidatePath("/");
       revalidatePath("/exams");
+      break;
+    case "gk":
+      revalidatePath("/gk", "layout");
+      break;
+    case "interview":
+      revalidatePath("/interview-corner", "layout");
+      break;
+    case "community":
+      revalidatePath("/community");
+      revalidatePath("/", "layout");
+      break;
+    case "calendar":
+      revalidatePath("/exam-calendar");
       break;
     case "syllabus":
       revalidatePath("/exams");

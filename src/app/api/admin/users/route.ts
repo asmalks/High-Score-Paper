@@ -29,9 +29,9 @@ export async function GET() {
             admin_roles: { slug: "content_manager", name: "Content Manager" },
             admin_permissions: {
               can_publish: true,
-              can_archive: false,
+              can_archive: true,
               can_manage_leads: true,
-              can_manage_ads: false,
+              can_manage_ads: true,
               can_manage_seo: true,
               can_manage_homepage: true,
             },
@@ -122,12 +122,12 @@ export async function POST(req: NextRequest) {
 
     await serviceClient.from("admin_permissions").insert({
       admin_user_id: authUser.user.id,
-      can_publish: Boolean(body.can_publish),
-      can_archive: Boolean(body.can_archive),
-      can_manage_leads: body.can_manage_leads ?? true,
-      can_manage_ads: Boolean(body.can_manage_ads),
-      can_manage_seo: body.can_manage_seo ?? true,
-      can_manage_homepage: Boolean(body.can_manage_homepage),
+      can_publish: body.can_publish !== false,
+      can_archive: body.can_archive !== false,
+      can_manage_leads: body.can_manage_leads !== false,
+      can_manage_ads: body.can_manage_ads !== false,
+      can_manage_seo: body.can_manage_seo !== false,
+      can_manage_homepage: body.can_manage_homepage !== false,
     });
 
     await logAuditEvent({

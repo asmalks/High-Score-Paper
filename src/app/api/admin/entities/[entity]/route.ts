@@ -7,6 +7,7 @@ import { revalidateContent } from "@/lib/cache/revalidate";
 import { slugify } from "@/lib/seo/metadata";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getPreviewDb, persistPreviewDb, newPreviewUuid } from "@/lib/preview/local-store";
+import { hasColumn, pickWritable } from "@/lib/admin/entity-columns";
 
 function sanitizeHtmlFields(payload: Record<string, unknown>) {
   const next = { ...payload };
@@ -76,7 +77,8 @@ export async function POST(
     }
 
     const raw = (await req.json()) as Record<string, unknown>;
-    const payload = sanitizeHtmlFields(raw);
+    // Only this table's real, editable columns are saved (P0.1); ids, authors and timestamps come from the server.
+    const payload = sanitizeHtmlFields(pickWritable(def.table, raw).values);
 
     if (payload.publication_status === "published" && !admin.permissions.can_publish && admin.role !== "super_admin") {
       return NextResponse.json(
@@ -93,9 +95,14 @@ export async function POST(
       payload.slug = slugify(payload.name);
     }
 
-    if (payload.publication_status === "published" && !payload.published_at) {
+    if (payload.publication_status === "published" && hasColumn(def.table, "published_at")) {
       payload.published_at = new Date().toISOString();
     }
+    if (payload.publication_status === "archived" && hasColumn(def.table, "archived_at")) {
+      payload.archived_at = new Date().toISOString();
+    }
+    // Author columns reference real admin accounts, so they're only set on the live database.
+    if (isSupabaseConfigured() && hasColumn(def.table, "created_by")) payload.created_by = admin.id;
 
     if (!isSupabaseConfigured()) {
       const db = getPreviewDb() as unknown as Record<string, Array<Record<string, unknown>>>;
@@ -165,8 +172,7 @@ export async function PATCH(
     const id = raw.id as string | undefined;
     if (!id) return NextResponse.json({ error: "Missing record id" }, { status: 400 });
 
-    const payload = sanitizeHtmlFields(raw);
-    delete payload.id;
+    const payload = sanitizeHtmlFields(pickWritable(def.table, raw).values);
 
     if (payload.publication_status === "published" && !admin.permissions.can_publish && admin.role !== "super_admin") {
       return NextResponse.json({ error: "Permission denied to publish." }, { status: 403 });
@@ -207,12 +213,13 @@ export async function PATCH(
       payload.slug = slugify(payload.slug);
     }
 
-    if (payload.publication_status === "published" && beforeRow && !beforeRow.published_at) {
+    if (payload.publication_status === "published" && beforeRow && !beforeRow.published_at && hasColumn(def.table, "published_at")) {
       payload.published_at = new Date().toISOString();
     }
-    if (payload.publication_status === "archived" && !payload.archived_at) {
-      payload.archived_at = new Date().toISOString();
+    if (hasColumn(def.table, "archived_at") && payload.publication_status !== undefined) {
+      payload.archived_at = payload.publication_status === "archived" ? beforeRow?.archived_at ?? new Date().toISOString() : null;
     }
+    if (isSupabaseConfigured() && hasColumn(def.table, "updated_by")) payload.updated_by = admin.id;
 
     const { data, error } = await supabase.from(def.table).update(payload).eq("id", id).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });

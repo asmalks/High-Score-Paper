@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { CheckCircle2, ArrowRight } from "lucide-react";
+import { useTurnstile } from "@/components/public/useTurnstile";
 
 export function QuickAlertsCard() {
   const pathname = usePathname();
@@ -10,10 +11,13 @@ export function QuickAlertsCard() {
   const [mobile, setMobile] = useState("");
   const [exam, setExam] = useState("");
   const [email, setEmail] = useState("");
-  const [consent, setConsent] = useState(true);
+  // Consent is opt-in: never pre-ticked.
+  const [consent, setConsent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { ref: turnstileRef, token, enabled: botCheck } = useTurnstile(!done);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,7 +35,8 @@ export function QuickAlertsCard() {
           target_exam_text: exam.trim(),
           source_page: pathname || "/",
           consent_given: consent,
-          website_hp: "",
+          website_hp: honeypot,
+          turnstile_token: token,
         }),
       });
       const json = await res.json();
@@ -55,13 +60,13 @@ export function QuickAlertsCard() {
     >
       <div className="lg:col-span-5 space-y-2.5">
         <span className="inline-block rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#059669]">
-          Never Miss A Date
+          Exam updates
         </span>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
-          Get job alerts the day they&rsquo;re published
+          Tell us which exam you&rsquo;re preparing for
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed">
-          Share your target exam and mobile number. We send relevant deadlines and guidance without spam.
+          Leave your target exam and mobile number and our team will contact you with its dates and preparation guidance. No spam.
         </p>
       </div>
 
@@ -69,13 +74,23 @@ export function QuickAlertsCard() {
         {done ? (
           <div className="rounded-2xl bg-white p-6 border border-emerald-200 text-center space-y-2">
             <CheckCircle2 className="h-8 w-8 text-[#10b981] mx-auto" />
-            <div className="text-sm font-bold text-slate-900">Alerts &amp; Guidance Activated</div>
+            <div className="text-sm font-bold text-slate-900">Thanks, we&rsquo;ve got it</div>
             <p className="text-xs text-slate-500">
               We have recorded your preference for <strong>{exam}</strong>.
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
+            <input
+              type="text"
+              name="website_hp"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              className="hidden"
+              aria-hidden="true"
+            />
             {error && (
               <div className="rounded-xl bg-white border border-red-200 px-3.5 py-2 text-xs text-red-700">
                 {error}
@@ -122,6 +137,7 @@ export function QuickAlertsCard() {
               />
             </div>
 
+            {botCheck && <div ref={turnstileRef} />}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <label className="inline-flex items-center gap-2 text-xs text-slate-600 pl-2 cursor-pointer">
                 <input
@@ -136,10 +152,10 @@ export function QuickAlertsCard() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || (botCheck && !token)}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-7 py-3 text-xs sm:text-sm font-semibold transition cursor-pointer shrink-0 disabled:opacity-60"
               >
-                {submitting ? "Saving..." : "Subscribe to Alerts"}
+                {submitting ? "Saving..." : "Send"}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

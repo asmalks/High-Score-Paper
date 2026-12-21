@@ -6,11 +6,22 @@ import { ArrowUpRight } from "lucide-react";
 
 export const revalidate = 300;
 
-export const metadata = buildPageMetadata({
-  title: "Free Study Materials & Resource Library",
-  description: "Access free revision notes, formula sheets, static GK, government schemes, and subject-wise PDFs.",
-  path: "/study-materials",
-});
+export async function generateMetadata() {
+  const materials = await getPublishedStudyMaterials(1);
+  return buildPageMetadata({
+    title: "Free Study Materials & Resource Library",
+    description: "Access free revision notes, formula sheets, static GK, government schemes, and subject-wise PDFs.",
+    path: "/study-materials",
+    // An empty library shouldn't be indexed.
+    noIndex: materials.length === 0,
+  });
+}
+
+const WHILE_EMPTY = [
+  { href: "/previous-papers", label: "Previous papers", text: "Question papers and answer keys, by exam and year." },
+  { href: "/exams", label: "Syllabus", text: "Open an exam to see its full syllabus, topic by topic." },
+  { href: "/gk", label: "GK Library", text: "Short revision notes for India and each state." },
+];
 
 export default async function StudyMaterialsPage() {
   const materials = await getPublishedStudyMaterials(40);
@@ -18,7 +29,6 @@ export default async function StudyMaterialsPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Study Library"
         title="Study Materials &amp; Resource Library"
         description="Free educational notes, formula sheets, static GK, and downloadable revision resources."
         breadcrumbs={[
@@ -29,8 +39,21 @@ export default async function StudyMaterialsPage() {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
         {materials.length === 0 ? (
-          <div className="bento-card p-10 text-center text-sm text-slate-500">
-            No study materials have been published yet. Add resources in the Admin CMS.
+          <div className="space-y-5">
+            <p className="text-sm text-slate-600">
+              Notes and practice sets are being prepared. Until then, these are ready to use:
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {WHILE_EMPTY.map((item) => (
+                <Link key={item.href} href={item.href} className="bento-card p-5 group hover:border-emerald-200">
+                  <span className="flex items-center justify-between text-sm font-bold text-slate-900">
+                    {item.label}
+                    <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-[#059669] transition" />
+                  </span>
+                  <span className="block mt-1.5 text-xs text-slate-500 leading-relaxed">{item.text}</span>
+                </Link>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

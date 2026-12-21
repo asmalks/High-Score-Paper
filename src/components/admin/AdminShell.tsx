@@ -10,6 +10,8 @@ import { BrandMark } from "@/components/public/BrandMark";
 import {
   LayoutDashboard,
   Bell,
+  Inbox,
+  Flag,
   Building2,
   Landmark,
   MapPin,
@@ -25,6 +27,10 @@ import {
   Navigation,
   Megaphone,
   Sparkles,
+  CalendarDays,
+  Library,
+  Mic,
+  Send,
   Users,
   Search,
   CornerUpRight,
@@ -51,7 +57,9 @@ const ADMIN_SIDEBAR_GROUPS: NavGroup[] = [
   {
     group: "Recruitment & Jobs",
     items: [
+      { label: "Content Intake", href: "/admin/intake", icon: Inbox },
       { label: "Notifications", href: "/admin/notifications", icon: Bell },
+      { label: "Error Reports", href: "/admin/corrections", icon: Flag },
       { label: "Organisations", href: "/admin/organisations", icon: Building2 },
       { label: "Recruitment Boards", href: "/admin/recruitment-boards", icon: Landmark },
       { label: "States & UTs", href: "/admin/states", icon: MapPin },
@@ -62,7 +70,10 @@ const ADMIN_SIDEBAR_GROUPS: NavGroup[] = [
     group: "Exams & Resources",
     items: [
       { label: "Exams", href: "/admin/exams", icon: GraduationCap },
+      { label: "Exam Calendar", href: "/admin/calendar", icon: CalendarDays },
       { label: "Syllabus", href: "/admin/syllabus", icon: BookOpen },
+      { label: "GK Library", href: "/admin/gk", icon: Library },
+      { label: "Interview Corner", href: "/admin/interview", icon: Mic },
       { label: "Previous Papers", href: "/admin/previous-papers", icon: FileText },
       { label: "Study Materials", href: "/admin/study-materials", icon: FolderOpen },
     ],
@@ -71,6 +82,7 @@ const ADMIN_SIDEBAR_GROUPS: NavGroup[] = [
     group: "Editorial Content",
     items: [
       { label: "Current Affairs", href: "/admin/current-affairs", icon: Newspaper },
+      { label: "Community Channels", href: "/admin/community", icon: Send },
       { label: "Articles & Guides", href: "/admin/articles", icon: PenTool },
       { label: "FAQs", href: "/admin/faqs", icon: HelpCircle },
       { label: "Media Library", href: "/admin/media", icon: ImageIcon },
@@ -88,7 +100,7 @@ const ADMIN_SIDEBAR_GROUPS: NavGroup[] = [
     group: "Site & Configuration",
     items: [
       { label: "Homepage Manager", href: "/admin/homepage", icon: Home },
-      { label: "Navigation Manager", href: "/admin/navigation", icon: Navigation, superAdminOnly: true },
+      { label: "Navigation Manager", href: "/admin/navigation", icon: Navigation },
       { label: "SEO Management", href: "/admin/seo", icon: Search },
       { label: "Redirects", href: "/admin/redirects", icon: CornerUpRight },
       { label: "Admin Users", href: "/admin/users", icon: Shield, superAdminOnly: true },

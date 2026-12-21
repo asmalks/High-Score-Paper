@@ -1,4 +1,5 @@
 import { getPreviewDb } from "@/lib/preview/local-store";
+import { getLiveStatus, todayInIndia, daysUntil } from "@/lib/notifications/status";
 import type { NotificationFilterParams } from "@/lib/data/public-queries";
 import type {
   PublicNotificationRow,
@@ -17,15 +18,36 @@ export function queryPreviewNotifications(filters: NotificationFilterParams = {}
   if (filters.jurisdiction) {
     list = list.filter((n) => n.jurisdiction_level === filters.jurisdiction);
   }
-  if (filters.lifecycleStatus) {
-    list = list.filter((n) => n.lifecycle_status === filters.lifecycleStatus);
+  const today = todayInIndia();
+  const live = (n: Record<string, unknown>) =>
+    getLiveStatus(
+      {
+        lifecycle_status: n.lifecycle_status as string | null,
+        application_opening_date: n.application_opening_date as string | null,
+        application_closing_date: n.application_closing_date as string | null,
+        exam_date: n.exam_date as string | null,
+      },
+      today
+    );
+  if (filters.lifecycleStatus === "application_closed") {
+    list = list.filter((n) => live(n) === "application_closed" || live(n) === "exam_scheduled");
+  } else if (filters.lifecycleStatus) {
+    list = list.filter((n) => live(n) === filters.lifecycleStatus);
+  }
+  if (filters.closingWithinDays) {
+    list = list.filter((n) => {
+      const d = daysUntil(n.application_closing_date as string | null, today);
+      return live(n) === "application_open" && d !== null && d >= 0 && d <= (filters.closingWithinDays ?? 0);
+    });
   }
   if (filters.q?.trim()) {
     const q = filters.q.trim().toLowerCase();
     list = list.filter(
       (n) =>
         String(n.title ?? "").toLowerCase().includes(q) ||
-        String(n.short_description ?? "").toLowerCase().includes(q)
+        String(n.short_description ?? "").toLowerCase().includes(q) ||
+        String(n.post_name ?? "").toLowerCase().includes(q) ||
+        String(n.source_organisation_name ?? "").toLowerCase().includes(q)
     );
   }
   if (filters.stateSlug) {
@@ -54,7 +76,7 @@ export function queryPreviewNotifications(filters: NotificationFilterParams = {}
     }
   }
 
-  const enriched = list.map((n) => ({
+  const enriched: Array<Record<string, unknown>> = list.map((n) => ({
     ...n,
     organisations: db.organisations.find((o) => o.id === n.organisation_id) ?? null,
     recruitment_boards: db.recruitment_boards.find((b) => b.id === n.recruitment_board_id) ?? null,
@@ -63,6 +85,20 @@ export function queryPreviewNotifications(filters: NotificationFilterParams = {}
     job_categories: db.job_categories.find((c) => c.id === n.job_category_id) ?? null,
     employment_types: db.employment_types.find((e) => e.id === n.employment_type_id) ?? null,
   }));
+
+  if (filters.sort === "closing") {
+    enriched.sort((a, b) =>
+      String(a.application_closing_date ?? "9999").localeCompare(String(b.application_closing_date ?? "9999"))
+    );
+  } else if (filters.sort === "updated") {
+    enriched.sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
+  } else {
+    enriched.sort(
+      (a, b) =>
+        Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)) ||
+        String(b.published_at ?? "").localeCompare(String(a.published_at ?? ""))
+    );
+  }
 
   const start = (page - 1) * pageSize;
   return {

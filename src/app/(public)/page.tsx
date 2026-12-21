@@ -18,14 +18,13 @@ import { QuickAlertsCard } from "@/components/public/QuickAlertsCard";
 import { type NotificationCardData } from "@/components/public/NotificationCard";
 import { PromoBanner } from "@/components/public/PromoBanner";
 import { AdSlot } from "@/components/public/AdSlot";
+import { getLiveBoard, type BoardBucket } from "@/lib/data/live-board";
+import { formatDisplayDate } from "@/lib/notifications/status";
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
   Landmark,
   MapPin,
-  FileText,
-  BookOpen,
   Sparkles,
 } from "lucide-react";
 
@@ -33,38 +32,34 @@ export const revalidate = 300;
 
 export async function generateMetadata() {
   const settings = await getSiteSettings();
-  return buildPageMetadata({
-    title: `${settings.site_name} — ${settings.site_tagline}`,
-    description: settings.site_description,
-    path: "/",
-    siteName: settings.site_name,
-  });
+  const title = `${settings.site_name} — ${settings.site_tagline}`;
+  return buildPageMetadata({ title, description: settings.site_description, path: "/", siteName: settings.site_name });
 }
 
 const DEFAULT_FAQS = [
   {
     id: "faq-1",
-    question: "Are all job notifications linked to official government portals?",
+    question: "Where do the job details come from?",
     answer:
-      "Yes. Every notification on High Score Paper includes direct attribution to the issuing commission, ministry, or State PSC portal so you can verify dates and apply safely.",
+      "From the official notification PDF published by the recruiting body. Every listing links to that PDF and to the official website, so you can check any detail yourself before you apply. Always apply on the official site.",
   },
   {
     id: "faq-2",
-    question: "How are syllabuses and previous-year papers organized?",
+    question: "What does “Checked against the official notification” mean?",
     answer:
-      "Each examination has a permanent profile page connecting its latest cycle, stage-wise pattern, topic-by-topic syllabus breakdown, and year-wise PYQ archive.",
+      "An editor opened the official PDF and confirmed each key detail on our page: dates, vacancies, fees, age limit, qualification and links. The date shown is when that check was done. If something changes later, the change is listed in the page’s update history.",
   },
   {
     id: "faq-3",
-    question: "Can I filter openings by 10th, 12th, or Graduate eligibility?",
+    question: "Which states do you cover?",
     answer:
-      "Yes. Use Government Jobs filters to narrow active Central and State openings by educational qualification, state/UT, or board.",
+      "We’re starting with Kerala and central government recruitments (UPSC, SSC, railways, banking, defence). Other states are added one at a time, and each state’s page shows what is listed so far.",
   },
   {
     id: "faq-4",
-    question: "Is mentorship or exam guidance free to request?",
+    question: "I found a mistake. What should I do?",
     answer:
-      "Yes. You can submit a free academic guidance request via the Contact page for personalized syllabus roadmaps and preparation advice.",
+      "Use “Report incorrect information” on the page. An editor checks it against the official source and fixes it, and the fix is shown in the page’s update history.",
   },
 ];
 
@@ -79,6 +74,7 @@ export default async function HomePage() {
     promoBanner,
     homeAd,
     cmsFaqs,
+    board,
   ] = await Promise.all([
     getSiteSettings(),
     getHomepageSections(),
@@ -89,6 +85,7 @@ export default async function HomePage() {
     getActivePromotionalBanner("homepage"),
     getActiveAdvertisement("homepage_banner"),
     getHomepageFaqs(5),
+    getLiveBoard(),
   ]);
 
   const sectionMap = new Map(sections.map((s) => [s.section_key, s]));
@@ -138,7 +135,11 @@ export default async function HomePage() {
           { name: "State PSC", slug: "state-psc" },
         ];
 
-  const rawTitle = hero?.title ? String(hero.title) : "Your Government Exam Journey Starts Here.";
+  const LEGACY_TITLES = ["Your Government Exam Journey Starts Here."];
+  const DEFAULT_TITLE = "Government job notifications, checked against the official PDF.";
+  // The old stock headline is replaced even where it is still stored in the CMS.
+  const rawTitle = hero?.title && !LEGACY_TITLES.includes(String(hero.title)) ? String(hero.title) : DEFAULT_TITLE;
+  const LEGACY_SUBTITLE = /minus the noise|Discover the latest government job notifications/i;
 
   return (
     <>
@@ -161,21 +162,18 @@ export default async function HomePage() {
           <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-6">
             <span className="inline-flex items-center gap-2 rounded-full bg-[#ecfdf5] border border-emerald-200/70 text-[#059669] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Verified Govt Jobs · 28 States &amp; 8 UTs
+              Kerala &amp; central government jobs · more states being added
             </span>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-slate-900 tracking-[-0.035em] leading-[1.06]">
-              {rawTitle === "Your Government Exam Journey Starts Here." ? (
+              {rawTitle === DEFAULT_TITLE ? (
                 <>
-                  Your Government Exam{" "}
+                  Government job notifications,{" "}
                   <span className="relative inline-block z-10">
-                    Journey
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 right-0 bottom-1 h-3 bg-[#bbf7d0] -z-10 rounded-full"
-                    />
+                    checked
+                    <span aria-hidden="true" className="absolute left-0 right-0 bottom-1 h-3 bg-[#bbf7d0] -z-10 rounded-full" />
                   </span>{" "}
-                  Starts Here.
+                  against the official PDF.
                 </>
               ) : (
                 rawTitle
@@ -183,9 +181,9 @@ export default async function HomePage() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-500 max-w-xl mx-auto leading-relaxed">
-              {hero?.subtitle
+              {hero?.subtitle && !LEGACY_SUBTITLE.test(String(hero.subtitle))
                 ? String(hero.subtitle)
-                : "Verified recruitment notices, structured syllabuses, and previous-year papers — minus the noise."}
+                : "Last dates, vacancies, fees and eligibility for each recruitment, with the official links, the syllabus and previous papers on the same page."}
             </p>
 
             <div className="max-w-xl mx-auto pt-2">
@@ -197,13 +195,13 @@ export default async function HomePage() {
                 href="/government-jobs"
                 className="inline-flex items-center gap-2 rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-6 py-3 text-xs sm:text-sm font-semibold transition shadow-sm"
               >
-                Explore Government Jobs <ArrowRight className="h-4 w-4" />
+                See open jobs <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/government-jobs/states"
+                href="/government-jobs/states/kerala"
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white hover:border-emerald-300 text-slate-700 px-6 py-3 text-xs sm:text-sm font-semibold transition"
               >
-                28 States &amp; 8 UTs
+                Kerala jobs
               </Link>
             </div>
 
@@ -223,138 +221,37 @@ export default async function HomePage() {
             )}
 
             <p className="pt-2 text-xs text-slate-400">
-              Updated daily &middot; 28 States &amp; 8 UTs &middot; 100% official portal links
+              {board.openNow} {board.openNow === 1 ? "application" : "applications"} open now
+              {board.lastAddedOn && <> &middot; last notification added {formatDisplayDate(board.lastAddedOn)}</>}
             </p>
           </div>
         </section>
       )}
 
-      {/* Band 1: 4 Simple Paths with Crafted Mini-UI Visual Previews (Pay4Me Card Style) */}
+      {/* Band 1: This week, from live data (P0.3) */}
       {sectionMap.get("syllabus_resources")?.is_enabled !== false && (
-        <section className="bg-[#f8fafc] py-20 sm:py-24">
+        <section className="bg-[#f8fafc] py-20 sm:py-24" aria-labelledby="this-week-heading">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-12">
             <div className="text-center space-y-3">
               <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-                How It Works
+                This week
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                4 Simple Paths to Stay Prepared
+              <h2 id="this-week-heading" className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                What changed in government recruitment
               </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Card 1 — WhatsForm-style Layered Live Notice Card Stack */}
-              <Link href="/notifications" className="bento-card p-7 sm:p-8 flex flex-col justify-between space-y-7 group">
-                <div className="space-y-2.5">
-                  <span className="text-xs font-bold text-[#059669]">01</span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#059669] transition">
-                    Verified Job Notifications
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                    Track Central &amp; State PSC openings with direct official portal links and closing dates.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#f1f5f9]/80 p-5 flex items-center justify-center">
-                  <div className="w-full max-w-[260px] rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.12)] space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-900">Official Portal</span>
-                      <span className="rounded-full bg-[#111315] text-white px-2.5 py-0.5 text-[10px] font-semibold">
-                        Verified ✓
-                      </span>
-                    </div>
-                    <div className="border-t border-slate-100 pt-2 flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Closing dates &amp; fees</span>
-                      <span className="font-bold text-[#059669]">Open</span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-
-              {/* Card 2 — SoFi-inspired Syllabus Card with Floating Lime Metric Pill */}
-              <Link href="/exams" className="bento-card p-7 sm:p-8 flex flex-col justify-between space-y-7 group">
-                <div className="space-y-2.5">
-                  <span className="text-xs font-bold text-[#059669]">02</span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#059669] transition">
-                    Exam Patterns &amp; Syllabuses
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                    Explore permanent examination profiles with subject, unit, and topic breakdowns.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#ecfdf5]/80 p-5 flex flex-col items-center justify-center gap-2.5">
-                  <div className="w-full max-w-[260px] rounded-xl border border-emerald-100 bg-white p-3 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
-                      <span>Syllabus Breakdown</span>
-                      <BookOpen className="h-3.5 w-3.5 text-[#059669]" />
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full w-4/5 bg-[#10b981] rounded-full" />
-                    </div>
-                  </div>
-                  <div className="w-full max-w-[260px] rounded-full bg-[#111315] text-white px-3 py-1.5 flex items-center gap-2.5 shadow-sm">
-                    <span className="rounded-full bg-[#bef264] text-slate-900 px-2 py-0.5 text-[10px] font-extrabold">
-                      100%
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-200">
-                      Prelims · Mains · Official PDF
-                    </span>
-                  </div>
-                </div>
-              </Link>
-
-              {/* Card 3 — Dashed Year-to-Answer Connector Preview */}
-              <Link href="/previous-papers" className="bento-card p-7 sm:p-8 flex flex-col justify-between space-y-7 group">
-                <div className="space-y-2.5">
-                  <span className="text-xs font-bold text-[#059669]">03</span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#059669] transition">
-                    Previous-Year Papers (PYQs)
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                    Practice authentic question papers and official answer keys sorted by exam and year.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#eff6ff]/80 p-6 flex items-center justify-center gap-3">
-                  <span className="h-12 w-12 rounded-xl bg-[#111315] text-white flex items-center justify-center shadow-sm">
-                    <FileText className="h-5 w-5" />
-                  </span>
-                  <span className="w-14 border-t-2 border-dashed border-[#10b981]" />
-                  <span className="rounded-xl bg-[#10b981] text-white px-3.5 py-2.5 font-bold text-xs shadow-sm">
-                    PYQ Keys
-                  </span>
-                </div>
-              </Link>
-
-              {/* Card 4 — WhatsForm-style Floating Briefing Toast Visual */}
-              <Link href="/study-materials" className="bento-card p-7 sm:p-8 flex flex-col justify-between space-y-7 group">
-                <div className="space-y-2.5">
-                  <span className="text-xs font-bold text-[#059669]">04</span>
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#059669] transition">
-                    Free Study Notes &amp; Daily CA
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                    Revise with concise formula sheets, static GK, and exam-relevant current affairs.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#fefce8]/80 p-5 flex items-center justify-center gap-3">
-                  <div className="w-full max-w-[260px] rounded-2xl bg-white border border-amber-100 p-3.5 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.1)] flex items-center gap-3">
-                    <span className="h-9 w-9 rounded-full bg-[#10b981] text-white flex items-center justify-center shrink-0">
-                      <Check className="h-4.5 w-4.5 stroke-[2.5]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">Daily Notes &amp; Static GK</div>
-                      <div className="text-[11px] text-slate-500">Free PDF &amp; formula sheets</div>
-                    </div>
-                  </div>
-                </div>
-              </Link>
+              {board.buckets.map((b) => (
+                <LiveCard key={b.key} bucket={b} />
+              ))}
             </div>
-
             <div className="text-center pt-2">
               <Link
-                href="/exams"
+                href="/exam-calendar"
                 className="inline-flex items-center gap-2 rounded-full bg-[#10b981] hover:bg-[#059669] text-white px-6 py-2.5 text-xs font-semibold transition shadow-xs"
               >
-                Explore Exam Profiles <ArrowRight className="h-3.5 w-3.5" />
+                See every date on the exam calendar <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </div>
@@ -375,10 +272,10 @@ export default async function HomePage() {
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="text-center space-y-3">
             <span className="inline-block rounded-full bg-white/10 text-slate-300 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-              All-India Coverage
+              Browse by recruiter
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Simplified Discovery for Central &amp; State Exams
+              Central and state recruitments
             </h2>
           </div>
 
@@ -396,10 +293,10 @@ export default async function HomePage() {
                   <Landmark className="h-5 w-5" />
                 </span>
                 <h3 className="text-xl font-bold leading-snug">
-                  Central Govt &amp; National Commissions
+                  Central government
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Direct listings across Ministries, UPSC, SSC, Railways, Public Sector Banks, and Defence recruitments.
+                  UPSC, SSC, railway boards, public sector banks, defence and central ministries.
                 </p>
               </div>
               <div className="relative flex flex-wrap gap-2">
@@ -428,14 +325,14 @@ export default async function HomePage() {
                   <MapPin className="h-5 w-5" />
                 </span>
                 <h3 className="text-xl font-bold leading-snug">
-                  All 28 States &amp; 8 Union Territories
+                  States and union territories
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Dedicated regional job portals covering every State Public Service Commission and UT administration.
+                  We&rsquo;re starting with Kerala. Other states are added one at a time, and each state page shows what&rsquo;s listed so far.
                 </p>
               </div>
               <div className="relative flex flex-wrap gap-2">
-                {["MPSC", "KPSC", "UPPSC", "BPSC", "TNPSC"].map((tag) => (
+                {["Kerala PSC", "Kerala Devaswom Board", "KSEB", "Kerala HC"].map((tag) => (
                   <span
                     key={tag}
                     className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow-2xs"
@@ -453,7 +350,7 @@ export default async function HomePage() {
               href="/government-jobs/states"
               className="inline-flex items-center gap-2 rounded-full bg-[#10b981] hover:bg-[#059669] text-white px-6 py-2.5 text-xs font-semibold transition"
             >
-              Browse All States &amp; UTs <ArrowRight className="h-3.5 w-3.5" />
+              All states and UTs <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -471,7 +368,7 @@ export default async function HomePage() {
                   ? String(sectionMap.get("latest_notifications")?.title)
                   : "Latest Government Notifications"
               }
-              subtitle="Verified recruitment cycles with official closing dates."
+              subtitle="Newest first. Each one links to the official notification."
             />
           </div>
         </section>
@@ -626,5 +523,49 @@ export default async function HomePage() {
         </div>
       </section>
     </>
+  );
+}
+
+const BUCKET_COPY: Record<BoardBucket["key"], { title: string; empty: string; datePrefix: string; tone: string }> = {
+  new: { title: "New this week", empty: "No new notifications in the last 7 days.", datePrefix: "Added", tone: "bg-[#ecfdf5] text-[#059669]" },
+  closing: { title: "Last date in the next 7 days", empty: "No applications close in the next 7 days.", datePrefix: "Closes", tone: "bg-red-50 text-red-700" },
+  admit: { title: "Admit cards out", empty: "No admit cards released right now.", datePrefix: "Updated", tone: "bg-blue-50 text-[#1e3a8a]" },
+  result: { title: "Results out", empty: "No results published right now.", datePrefix: "Updated", tone: "bg-amber-50 text-amber-800" },
+};
+
+function LiveCard({ bucket }: { bucket: BoardBucket }) {
+  const copy = BUCKET_COPY[bucket.key];
+  return (
+    <div className="bento-card p-7 sm:p-8 flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-lg font-bold text-slate-900">{copy.title}</h3>
+        <span className={`tabular-nums rounded-full px-3 py-1 text-sm font-extrabold ${copy.tone}`}>{bucket.count}</span>
+      </div>
+      {bucket.items.length === 0 ? (
+        <p className="text-sm text-slate-500 flex-1">{copy.empty}</p>
+      ) : (
+        <ul className="space-y-3 flex-1">
+          {bucket.items.map((item) => (
+            <li key={item.slug}>
+              <Link href={`/notifications/${item.slug}`} className="group block">
+                <span className="block text-sm font-semibold text-slate-900 leading-snug line-clamp-2 group-hover:text-[#059669] transition">
+                  {item.title}
+                </span>
+                {item.date && (
+                  <span className="text-xs text-slate-500">
+                    {copy.datePrefix} {formatDisplayDate(item.date)}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {bucket.count > 0 && (
+        <Link href={bucket.href} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] hover:underline">
+          See all {bucket.count} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      )}
+    </div>
   );
 }

@@ -56,7 +56,8 @@ export function buildPageMetadata(params: {
   const shouldFollow = !robotsValue.includes("nofollow");
 
   return {
-    title: resolvedTitle.includes(siteName) ? resolvedTitle : `${resolvedTitle} | ${siteName}`,
+    // Absolute, so the root layout's "%s | site" template doesn't add the name a second time.
+    title: { absolute: resolvedTitle.includes(siteName) ? resolvedTitle : `${resolvedTitle} | ${siteName}` },
     description: resolvedDescription,
     alternates: {
       canonical,

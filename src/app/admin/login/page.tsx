@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -17,6 +17,16 @@ export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   const configured = isSupabaseConfigured();
+  const [preview, setPreview] = useState<{ enabled: boolean; passcodeRequired: boolean } | null>(null);
+  const [passcode, setPasscode] = useState("");
+
+  useEffect(() => {
+    if (configured) return;
+    fetch("/api/admin/preview-session")
+      .then((r) => r.json())
+      .then(setPreview)
+      .catch(() => setPreview({ enabled: false, passcodeRequired: true }));
+  }, [configured]);
 
   async function enterPreviewMode(role: "super_admin" | "content_manager") {
     setError(null);
@@ -25,10 +35,11 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/preview-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify({ role, passcode }),
       });
       if (!res.ok) {
-        setError("Failed to start preview session.");
+        const json = await res.json().catch(() => ({}));
+        setError(json.error ?? "Couldn't start the preview session.");
         setLoading(false);
         return;
       }
@@ -132,28 +143,51 @@ export default function AdminLoginPage() {
           </div>
         </div>
 
-        {!configured && (
+        {!configured && preview && !preview.enabled && (
+          <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 flex gap-2.5">
+            <AlertCircle className="h-5 w-5 shrink-0 text-slate-500" />
+            <div>
+              <strong>Admin isn’t available on this site yet.</strong> Connect Supabase to sign in, or set
+              <code className="mx-1">PREVIEW_ADMIN_PASSCODE</code> (12+ characters) on the server to try the CMS with sample data.
+            </div>
+          </div>
+        )}
+
+        {!configured && preview?.enabled && (
           <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-3">
             <div className="flex gap-2.5">
               <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
               <div>
-                <strong>Local Preview Mode Active:</strong> Supabase is not connected yet. You can test the complete Admin CMS locally using one of the preview roles below, or connect Supabase in <code>.env.local</code>.
+                <strong>Preview mode:</strong> Supabase isn’t connected, so the CMS runs on sample data. Changes here aren’t
+                saved to a real database.
               </div>
             </div>
+            {preview.passcodeRequired && (
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold">Preview passcode</span>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+              </label>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || (preview.passcodeRequired && !passcode)}
                 onClick={() => enterPreviewMode("super_admin")}
-                className="rounded-lg bg-[#1e3a8a] hover:bg-[#1e40af] text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-lg bg-[#111315] hover:bg-[#10b981] text-white px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 Enter as Super Admin
               </button>
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || (preview.passcodeRequired && !passcode)}
                 onClick={() => enterPreviewMode("content_manager")}
-                className="rounded-lg bg-[#059669] hover:bg-[#047857] text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-lg bg-[#111315] hover:bg-[#10b981] text-white px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 Enter as Content Manager
               </button>

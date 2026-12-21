@@ -33,7 +33,6 @@ export default async function GlobalSearchPage({
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Search Platform"
         title="Search Jobs, Exams &amp; Resources"
         description="Search notifications, permanent exam profiles, syllabus topics, previous papers, current affairs, and guides."
         breadcrumbs={[

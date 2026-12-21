@@ -60,6 +60,13 @@ export interface PreviewDb {
   redirects: Array<Record<string, unknown>>;
   media_assets: Array<Record<string, unknown>>;
   audit_logs: Array<Record<string, unknown>>;
+  correction_reports: Array<Record<string, unknown>>;
+  calendar_events: Array<Record<string, unknown>>;
+  gk_notes: Array<Record<string, unknown>>;
+  interview_guides: Array<Record<string, unknown>>;
+  interview_experiences: Array<Record<string, unknown>>;
+  community_channels: Array<Record<string, unknown>>;
+  content_intake: Array<Record<string, unknown>>;
 }
 
 function nowIso() {
@@ -99,7 +106,7 @@ function createInitialSeed(): PreviewDb {
         id: "00000000-0000-4000-8000-000000000001",
         setting_key: "global",
         site_name: "High Score Paper",
-        site_tagline: "Your Government Exam Journey Starts Here.",
+        site_tagline: "Government jobs, checked against the official PDF",
         site_description:
           "Verified government job notifications, examination profiles, syllabuses, previous-year question papers, and preparation resources across India.",
         contact_email: "editorial@highscorepaper.com",
@@ -119,7 +126,6 @@ function createInitialSeed(): PreviewDb {
       { id: "nav-2", location: "header", label: "Government Jobs", href: "/government-jobs", is_external: false, sort_order: 2, is_active: true },
       { id: "nav-3", location: "header", label: "Exams", href: "/exams", is_external: false, sort_order: 3, is_active: true },
       { id: "nav-4", location: "header", label: "Previous Papers", href: "/previous-papers", is_external: false, sort_order: 4, is_active: true },
-      { id: "nav-5", location: "header", label: "Study Materials", href: "/study-materials", is_external: false, sort_order: 5, is_active: true },
       { id: "nav-6", location: "header", label: "Current Affairs", href: "/current-affairs", is_external: false, sort_order: 6, is_active: true },
       { id: "nav-7", location: "header", label: "Articles & Guides", href: "/articles", is_external: false, sort_order: 7, is_active: true },
       { id: "nav-8", location: "header", label: "Courses", href: "/courses", is_external: false, sort_order: 8, is_active: true },
@@ -141,12 +147,12 @@ function createInitialSeed(): PreviewDb {
       { id: "nav-24", location: "footer_categories", label: "Banking", href: "/government-jobs/category/banking", is_external: false, sort_order: 6, is_active: true },
     ],
     homepage_sections: [
-      { id: "hp-1", section_key: "hero", title: "Your Government Exam Journey Starts Here.", subtitle: "Discover the latest government job notifications, explore complete exam syllabuses and prepare with reliable study resources — all in one place.", cta_label: "Explore Government Jobs", cta_href: "/government-jobs", sort_order: 1, is_enabled: true },
+      { id: "hp-1", section_key: "hero", title: "Government job notifications, checked against the official PDF.", subtitle: "Last dates, vacancies, fees and eligibility for each recruitment, with the official links, the syllabus and previous papers on the same page.", cta_label: "See open jobs", cta_href: "/government-jobs", sort_order: 1, is_enabled: true },
       { id: "hp-2", section_key: "browse_category", title: "Browse by Category", subtitle: "Explore central and state recruitment authorities.", cta_label: "View All", cta_href: "/government-jobs", sort_order: 2, is_enabled: true },
       { id: "hp-3", section_key: "latest_notifications", title: "Latest Government Notifications", subtitle: "Sample preview records shown until live Supabase records are published.", cta_label: "View All", cta_href: "/notifications", sort_order: 3, is_enabled: true },
       { id: "hp-4", section_key: "browse_state", title: "Browse by State & Union Territory", subtitle: "Dedicated portals for all 28 Indian States and 8 Union Territories.", cta_label: "All States & UTs", cta_href: "/government-jobs/states", sort_order: 4, is_enabled: true },
       { id: "hp-5", section_key: "popular_exams", title: "Popular Examinations", subtitle: "Permanent examination profiles, patterns, and connected cycles.", cta_label: "Exam Directory", cta_href: "/exams", sort_order: 5, is_enabled: true },
-      { id: "hp-6", section_key: "syllabus_resources", title: "Syllabus & Preparation Resources", subtitle: "Structured syllabuses, PYQs, and free revision notes.", cta_label: "Explore Resources", cta_href: "/study-materials", sort_order: 6, is_enabled: true },
+      { id: "hp-6", section_key: "syllabus_resources", title: "Syllabus & Preparation Resources", subtitle: "Structured syllabuses, PYQs, and free revision notes.", cta_label: "Browse exams & syllabus", cta_href: "/exams", sort_order: 6, is_enabled: true },
       { id: "hp-7", section_key: "current_affairs", title: "Current Affairs", subtitle: "Daily exam-oriented updates.", cta_label: "View All", cta_href: "/current-affairs", sort_order: 7, is_enabled: true },
       { id: "hp-8", section_key: "latest_articles", title: "Latest Articles & Guides", subtitle: "Preparation strategies and study guides.", cta_label: "View All", cta_href: "/articles", sort_order: 8, is_enabled: true },
       { id: "hp-9", section_key: "course_promotion", title: "Preparing for your next government examination?", subtitle: "Get structured preparation and expert guidance from our learning team.", cta_label: "Explore Courses", cta_href: "/courses", sort_order: 9, is_enabled: true },
@@ -304,7 +310,7 @@ function createInitialSeed(): PreviewDb {
         source_organisation_name: "Staff Selection Commission",
         is_featured: true,
         published_at: ts,
-        last_verified_at: ts,
+        last_verified_at: null,
         updated_at: ts,
       },
       {
@@ -332,7 +338,7 @@ function createInitialSeed(): PreviewDb {
         source_organisation_name: "Kerala Public Service Commission",
         is_featured: true,
         published_at: ts,
-        last_verified_at: ts,
+        last_verified_at: null,
         updated_at: ts,
       },
     ],
@@ -580,6 +586,13 @@ function createInitialSeed(): PreviewDb {
     redirects: [],
     media_assets: [],
     audit_logs: [],
+    correction_reports: [],
+    calendar_events: [],
+    gk_notes: [],
+    interview_guides: [],
+    interview_experiences: [],
+    community_channels: [],
+    content_intake: [],
   };
 }
 
@@ -590,7 +603,8 @@ export function getPreviewDb(): PreviewDb {
   try {
     if (fs.existsSync(CACHE_FILE)) {
       const raw = fs.readFileSync(CACHE_FILE, "utf-8");
-      memoryDb = JSON.parse(raw) as PreviewDb;
+      // Tables added after the cache file was written are filled in from a fresh seed.
+      memoryDb = { ...createInitialSeed(), ...(JSON.parse(raw) as Partial<PreviewDb>) } as PreviewDb;
       return memoryDb;
     }
   } catch {

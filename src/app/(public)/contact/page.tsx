@@ -18,7 +18,6 @@ export default async function ContactPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Guidance & Support"
         title="Contact &amp; Free Mentor Consultation"
         description="Have a question about an examination, syllabus roadmap, or official correction? Reach out to our academic team."
         breadcrumbs={[

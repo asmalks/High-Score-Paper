@@ -33,7 +33,6 @@ export default async function CurrentAffairsHubPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Daily Briefing"
         title="Current Affairs &amp; Editorial Analysis"
         description="Exam-oriented national, international, economy, science, and government scheme updates with clear source attribution."
         breadcrumbs={[

@@ -1,132 +1,141 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getSyllabusForExam } from "@/lib/data/public-queries";
-import { Breadcrumb } from "@/components/public/Breadcrumb";
+import { ArrowLeft, FileDown, Info } from "lucide-react";
+import { getSyllabusTracker } from "@/lib/data/syllabus-tracker";
+import { PageHeroHeader } from "@/components/public/PageHeroHeader";
+import { SyllabusTracker } from "@/components/public/SyllabusTracker";
+import { ReportIssueButton } from "@/components/public/ReportIssueButton";
 import { buildPageMetadata, isSafeExternalUrl } from "@/lib/seo/metadata";
 import { sanitizeRichHtml } from "@/lib/security/sanitize";
-import { FileDown, BookOpen, Info } from "lucide-react";
+import { formatUpdatedLabel } from "@/lib/notifications/status";
 
 export const revalidate = 300;
 
-export async function generateMetadata({ params }: { params: Promise<{ "exam-slug": string }> }) {
+type Params = Promise<{ "exam-slug": string }>;
+
+export async function generateMetadata({ params }: { params: Params }) {
   const { "exam-slug": slug } = await params;
-  const data = await getSyllabusForExam(slug);
+  const data = await getSyllabusTracker(slug);
   if (!data) return {};
+  const name = data.exam.shortName ?? data.exam.title;
+  const stages = data.syllabuses.map((s) => s.stageName).filter(Boolean);
   return buildPageMetadata({
-    title: `${data.exam.title} Syllabus — Subject & Topic-wise Breakdown`,
-    description: `Complete subject-wise, unit-wise, and topic-wise syllabus for ${data.exam.title} with official syllabus PDF reference.`,
+    title: `${name} Syllabus ${new Date().getFullYear()}: ${stages.length ? `${stages.join(" & ")} ` : ""}Topic-wise, with Tracker`,
+    description: `Complete ${data.exam.title} syllabus, subject by subject and topic by topic${
+      stages.length ? ` for ${stages.join(" and ")}` : ""
+    }, with the official syllabus PDF. Tick topics as you finish them and see your progress.`,
     path: `/exams/${data.exam.slug}/syllabus`,
   });
 }
 
-export default async function ExamSyllabusPage({ params }: { params: Promise<{ "exam-slug": string }> }) {
+export default async function ExamSyllabusPage({ params }: { params: Params }) {
   const { "exam-slug": slug } = await params;
-  const data = await getSyllabusForExam(slug);
+  const data = await getSyllabusTracker(slug);
   if (!data) notFound();
 
-  const { exam, activeSyllabus, subjects } = data;
-  const pdfUrl = activeSyllabus?.media_assets?.public_url || activeSyllabus?.official_pdf_url;
+  const { exam, syllabuses } = data;
+  const name = exam.shortName ?? exam.title;
+  const pdfs = syllabuses.filter((s) => isSafeExternalUrl(s.pdfUrl));
+  const latestUpdate = syllabuses
+    .map((s) => s.updatedAt)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1);
+  const disclaimer = syllabuses.find((s) => s.disclaimer)?.disclaimer;
 
   return (
     <div className="bg-[#f8fafc] min-h-screen">
-      <Breadcrumb
-        items={[
+      <PageHeroHeader
+        title={`${exam.title} Syllabus`}
+        description={
+          syllabuses.length > 0
+            ? `Every subject and topic${syllabuses.length > 1 ? `, stage by stage` : ""}. Tick topics off as you finish them. Your progress stays on this device.`
+            : null
+        }
+        breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "Exams", path: "/exams" },
-          { name: String(exam.title), path: `/exams/${exam.slug}` },
+          { name: name, path: `/exams/${exam.slug}` },
           { name: "Syllabus", path: `/exams/${exam.slug}/syllabus` },
         ]}
-      />
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-        <header className="bento-card p-6 sm:p-8 space-y-4">
-          <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-            Syllabus Overview
-          </span>
-          <h1 className="text-3xl font-extrabold text-slate-900">{String(exam.title)} Syllabus</h1>
-          {activeSyllabus ? (
-            <>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                <span className="rounded-full bg-[#f8fafc] border border-slate-200 text-slate-700 px-3 py-1 font-semibold">
-                  Version: {String(activeSyllabus.version_label)}
+      >
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {pdfs.map((s) => (
+            <a
+              key={s.id}
+              href={s.pdfUrl!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-4 py-2.5 text-xs font-semibold transition"
+            >
+              <FileDown className="h-4 w-4" /> Official PDF{pdfs.length > 1 ? `: ${s.stageName ?? s.title}` : ""}
+            </a>
+          ))}
+          <Link
+            href={`/exams/${exam.slug}`}
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:border-emerald-300 hover:text-[#059669] transition"
+          >
+            <ArrowLeft className="h-4 w-4" /> Full exam roadmap
+          </Link>
+          {latestUpdate && <span className="text-xs text-slate-500">{formatUpdatedLabel(latestUpdate)}</span>}
+        </div>
+      </PageHeroHeader>
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+        {syllabuses.length === 0 ? (
+          <div className="bento-card p-8 text-center space-y-2">
+            <p className="text-sm font-semibold text-slate-800">The syllabus for {name} hasn&rsquo;t been added yet.</p>
+            <p className="text-sm text-slate-500">
+              Meanwhile, see the{" "}
+              <Link href={`/exams/${exam.slug}`} className="font-semibold text-[#059669] hover:underline">
+                exam roadmap
+              </Link>{" "}
+              for the pattern and official links.
+            </p>
+          </div>
+        ) : (
+          <>
+            {disclaimer && (
+              <p className="flex gap-2 rounded-2xl border border-amber-200/80 bg-[#fefce8] p-4 text-xs text-amber-900">
+                <Info className="h-4 w-4 shrink-0 text-amber-700" />
+                <span>
+                  {disclaimer} Where they differ, the official PDF is what counts.
                 </span>
-                {activeSyllabus.official_syllabus_reference && (
-                  <span>Official Reference: {String(activeSyllabus.official_syllabus_reference)}</span>
-                )}
-              </div>
+              </p>
+            )}
 
-              {activeSyllabus.editorial_disclaimer && (
-                <div className="rounded-2xl border border-amber-200/80 bg-[#fefce8] p-4 text-xs text-amber-900 flex gap-2.5">
-                  <Info className="h-4 w-4 shrink-0 text-amber-700" />
-                  <span>
-                    <strong>Editorial Note:</strong> {String(activeSyllabus.editorial_disclaimer)}
-                  </span>
-                </div>
-              )}
+            {syllabuses.some((s) => s.overviewHtml) && (
+              <section className="bento-card p-6 sm:p-8 space-y-6" aria-label="Syllabus overview">
+                {syllabuses
+                  .filter((s) => s.overviewHtml)
+                  .map((s) => (
+                    <div key={s.id} className="space-y-2">
+                      {syllabuses.length > 1 && <h2 className="text-base font-bold text-slate-900">{s.stageName ?? s.title}</h2>}
+                      <div
+                        className="prose-editorial text-sm sm:text-base"
+                        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(String(s.overviewHtml)) }}
+                      />
+                    </div>
+                  ))}
+              </section>
+            )}
 
-              {isSafeExternalUrl(pdfUrl as string | null) && (
-                <a
-                  href={String(pdfUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-5 py-2.5 text-sm font-semibold transition"
-                >
-                  <FileDown className="h-4 w-4" /> Official Syllabus PDF
-                </a>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-slate-500">Syllabus details for this examination have not been published yet.</p>
-          )}
-        </header>
+            <SyllabusTracker
+              examSlug={exam.slug}
+              examTitle={name}
+              syllabuses={syllabuses.map((s) => ({ ...s, overviewHtml: null }))}
+            />
 
-        {activeSyllabus?.overview_html && (
-          <section className="bento-card p-6 sm:p-8">
-            <div className="prose-editorial text-sm sm:text-base" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(String(activeSyllabus.overview_html)) }} />
-          </section>
-        )}
-
-        {subjects.length > 0 && (
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {subjects.map((sub: {
-              id: string;
-              title: string;
-              slug: string;
-              description?: string | null;
-              syllabus_topics?: Array<{ id: string; title: string; slug: string }>;
-            }) => (
-              <div key={sub.id} className="bento-card p-6 space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                    <BookOpen className="h-5 w-5 text-[#059669]" />
-                    <Link href={`/exams/${exam.slug}/syllabus/${sub.slug}`} className="hover:text-[#059669] transition">
-                      {sub.title}
-                    </Link>
-                  </h2>
-                </div>
-                {sub.description && <p className="text-xs text-slate-500">{sub.description}</p>}
-                {(sub.syllabus_topics ?? []).length > 0 && (
-                  <ul className="space-y-1.5 text-sm border-t border-slate-100 pt-3">
-                    {(sub.syllabus_topics ?? []).map((topic) => (
-                      <li key={topic.id}>
-                        <Link
-                          href={`/exams/${exam.slug}/syllabus/${sub.slug}/${topic.slug}`}
-                          className="text-slate-700 hover:text-[#059669] hover:underline"
-                        >
-                          • {topic.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Link
-                  href={`/exams/${exam.slug}/syllabus/${sub.slug}`}
-                  className="inline-block text-xs font-semibold text-[#059669] hover:underline"
-                >
-                  Explore Subject Breakdown →
-                </Link>
-              </div>
-            ))}
-          </section>
+            <div className="bento-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+              <p className="text-sm text-slate-600">Spotted a missing topic or an outdated paper?</p>
+              <ReportIssueButton
+                contentType="syllabus"
+                contentId={syllabuses[0].id}
+                contentTitle={`${exam.title} syllabus`}
+                variant="pill"
+              />
+            </div>
+          </>
         )}
       </div>
     </div>

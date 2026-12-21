@@ -289,7 +289,7 @@ export function GenericCrudManager({
                 if (field.type === "select") {
                   return (
                     <div key={field.key}>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">{field.label}</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1 whitespace-pre-line">{field.label}</label>
                       <select
                         required={field.required}
                         value={String(value ?? "")}
@@ -309,7 +309,7 @@ export function GenericCrudManager({
                 if (field.type === "textarea") {
                   return (
                     <div key={field.key}>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">{field.label}</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1 whitespace-pre-line">{field.label}</label>
                       <textarea
                         rows={3}
                         required={field.required}
@@ -326,7 +326,7 @@ export function GenericCrudManager({
 
                 return (
                   <div key={field.key}>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{field.label}</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1 whitespace-pre-line">{field.label}</label>
                     <input
                       type={field.type === "slug" ? "text" : field.type}
                       required={field.required}

@@ -33,7 +33,6 @@ export async function CmsPolicyPage({
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Editorial & Policy"
         title={title}
         description={page?.summary}
         breadcrumbs={[

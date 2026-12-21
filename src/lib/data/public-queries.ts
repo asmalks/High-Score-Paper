@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { createSupabasePublicClient } from "@/lib/supabase/server";
 import { INDIA_STATES, INDIA_UNION_TERRITORIES, DEFAULT_QUALIFICATIONS } from "@/lib/constants/india-geography";
 import { getPreviewDb } from "@/lib/preview/local-store";
+import { todayInIndia, addDaysIso } from "@/lib/notifications/status";
 import {
   queryPreviewNotifications,
   queryPreviewNotificationBySlug,
@@ -40,11 +41,21 @@ export interface SiteSettings {
   ga4_measurement_id: string | null;
 }
 
+/** Stock copy from the first build; replaced on read so it never reaches a page or a title. */
+const LEGACY_COPY = new Set([
+  "Your Government Exam Journey Starts Here.",
+  "Discover the latest government job notifications, explore complete exam syllabuses and prepare with reliable study resources across India.",
+]);
+function freshCopy(value: unknown, fallback: string): string {
+  const v = value === null || value === undefined ? "" : String(value);
+  return !v || LEGACY_COPY.has(v) ? fallback : v;
+}
+
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   site_name: "High Score Paper",
-  site_tagline: "Your Government Exam Journey Starts Here.",
+  site_tagline: "Government jobs, checked against the official PDF",
   site_description:
-    "Discover the latest government job notifications, explore complete exam syllabuses and prepare with reliable study resources across India.",
+    "Central and state government job notifications with last dates, vacancies, fees and eligibility, each linked to the official notification PDF. Syllabus and previous papers for each exam.",
   contact_email: "support@highscorepaper.com",
   contact_phone: null,
   contact_address: null,
@@ -71,7 +82,6 @@ const DEFAULT_NAV_ITEMS: NavItem[] = [
   { id: "2", location: "header", label: "Government Jobs", href: "/government-jobs", is_external: false, sort_order: 2 },
   { id: "3", location: "header", label: "Exams", href: "/exams", is_external: false, sort_order: 3 },
   { id: "4", location: "header", label: "Previous Papers", href: "/previous-papers", is_external: false, sort_order: 4 },
-  { id: "5", location: "header", label: "Study Materials", href: "/study-materials", is_external: false, sort_order: 5 },
   { id: "6", location: "header", label: "Current Affairs", href: "/current-affairs", is_external: false, sort_order: 6 },
   { id: "7", location: "header", label: "Articles & Guides", href: "/articles", is_external: false, sort_order: 7 },
   { id: "8", location: "header", label: "Courses", href: "/courses", is_external: false, sort_order: 8 },
@@ -102,8 +112,8 @@ export const getSiteSettings = unstable_cache(
       return {
         ...DEFAULT_SITE_SETTINGS,
         site_name: String(p.site_name ?? DEFAULT_SITE_SETTINGS.site_name),
-        site_tagline: String(p.site_tagline ?? DEFAULT_SITE_SETTINGS.site_tagline),
-        site_description: String(p.site_description ?? DEFAULT_SITE_SETTINGS.site_description),
+        site_tagline: freshCopy(p.site_tagline, DEFAULT_SITE_SETTINGS.site_tagline),
+        site_description: freshCopy(p.site_description, DEFAULT_SITE_SETTINGS.site_description),
         contact_email: (p.contact_email as string | null) ?? null,
         contact_phone: (p.contact_phone as string | null) ?? null,
         contact_address: (p.contact_address as string | null) ?? null,
@@ -122,8 +132,8 @@ export const getSiteSettings = unstable_cache(
     if (!data) return DEFAULT_SITE_SETTINGS;
     return {
       site_name: data.site_name ?? DEFAULT_SITE_SETTINGS.site_name,
-      site_tagline: data.site_tagline ?? DEFAULT_SITE_SETTINGS.site_tagline,
-      site_description: data.site_description ?? DEFAULT_SITE_SETTINGS.site_description,
+      site_tagline: freshCopy(data.site_tagline, DEFAULT_SITE_SETTINGS.site_tagline),
+      site_description: freshCopy(data.site_description, DEFAULT_SITE_SETTINGS.site_description),
       contact_email: data.contact_email ?? null,
       contact_phone: data.contact_phone ?? null,
       contact_address: data.contact_address ?? null,
@@ -190,9 +200,15 @@ export interface NotificationFilterParams {
   boardSlug?: string;
   lifecycleStatus?: string;
   q?: string;
+  /** Only notifications whose application closes within this many days (open applications only). */
+  closingWithinDays?: number;
+  sort?: "closing" | "newest" | "updated";
   page?: number;
   pageSize?: number;
 }
+
+export const LIVE_FILTERABLE_STATUSES = ["application_open", "application_upcoming", "application_closed"] as const;
+const MANUAL_STATUS_LIST = "(admit_card_released,result_published,cancelled)";
 
 export async function getPublishedNotifications(filters: NotificationFilterParams = {}) {
   const supabase = createSupabasePublicClient();
@@ -213,7 +229,7 @@ export async function getPublishedNotifications(filters: NotificationFilterParam
       jurisdiction_level, lifecycle_status, total_vacancies, vacancy_display_text,
       qualification_summary, salary_pay_scale, job_location, application_mode,
       application_opening_date, application_closing_date, exam_date,
-      source_organisation_name, official_application_url, is_featured, published_at, updated_at,
+      source_organisation_name, official_application_url, is_featured, published_at, updated_at, last_verified_at,
       organisations(id, name, short_name, slug),
       recruitment_boards(id, name, short_name, slug),
       states(id, name, slug, code),
@@ -229,11 +245,30 @@ export async function getPublishedNotifications(filters: NotificationFilterParam
   if (filters.jurisdiction) {
     query = query.eq("jurisdiction_level", filters.jurisdiction);
   }
-  if (filters.lifecycleStatus) {
+  const today = todayInIndia();
+
+  // Open / upcoming / closed are derived from dates at read time so the filter never
+  // relies on a lifecycle_status that went stale after the deadline passed.
+  if (filters.lifecycleStatus === "application_open" || filters.closingWithinDays) {
+    query = query
+      .not("lifecycle_status", "in", MANUAL_STATUS_LIST)
+      .gte("application_closing_date", today)
+      .or(`application_opening_date.is.null,application_opening_date.lte.${today}`);
+    if (filters.closingWithinDays) {
+      query = query.lte("application_closing_date", addDaysIso(today, filters.closingWithinDays));
+    }
+  } else if (filters.lifecycleStatus === "application_upcoming") {
+    query = query.not("lifecycle_status", "in", MANUAL_STATUS_LIST).gt("application_opening_date", today);
+  } else if (filters.lifecycleStatus === "application_closed") {
+    // "Closed" means the application window is over, including recruitments whose exam is still ahead.
+    query = query.not("lifecycle_status", "in", MANUAL_STATUS_LIST).lt("application_closing_date", today);
+  } else if (filters.lifecycleStatus) {
     query = query.eq("lifecycle_status", filters.lifecycleStatus);
   }
   if (filters.q && filters.q.trim()) {
-    query = query.ilike("title", `%${filters.q.trim()}%`);
+    // Strip characters that have meaning in PostgREST filter syntax.
+    const term = filters.q.trim().replace(/[%,()*]/g, " ").slice(0, 80);
+    query = query.or(`title.ilike.%${term}%,post_name.ilike.%${term}%,source_organisation_name.ilike.%${term}%`);
   }
 
   if (filters.stateSlug) {
@@ -272,10 +307,14 @@ export async function getPublishedNotifications(filters: NotificationFilterParam
     query = query.in("id", ids);
   }
 
-  const { data, count } = await query
-    .order("is_featured", { ascending: false })
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .range(from, to);
+  const ordered =
+    filters.sort === "closing"
+      ? query.order("application_closing_date", { ascending: true, nullsFirst: false })
+      : filters.sort === "updated"
+      ? query.order("updated_at", { ascending: false, nullsFirst: false })
+      : query.order("is_featured", { ascending: false }).order("published_at", { ascending: false, nullsFirst: false });
+
+  const { data, count } = await ordered.range(from, to);
 
   return {
     items: (data ?? []) as unknown as PublicNotificationRow[],
@@ -283,6 +322,40 @@ export async function getPublishedNotifications(filters: NotificationFilterParam
     page,
     pageSize,
   };
+}
+
+/** Tabs shown above every listing, in display order. "all" has no status filter. */
+export const STATUS_TABS = [
+  "all",
+  "application_open",
+  "application_upcoming",
+  "application_closed",
+  "cancelled",
+  "admit_card_released",
+  "result_published",
+] as const;
+export type StatusTab = (typeof STATUS_TABS)[number];
+
+/**
+ * How many notifications each status tab would show with the other filters kept.
+ * The closing-window filter is dropped because it only applies to open applications.
+ */
+export async function getNotificationStatusCounts(
+  filters: NotificationFilterParams
+): Promise<Record<StatusTab, number>> {
+  const base: NotificationFilterParams = {
+    ...filters,
+    lifecycleStatus: undefined,
+    closingWithinDays: undefined,
+    page: 1,
+    pageSize: 1,
+  };
+  const totals = await Promise.all(
+    STATUS_TABS.map((tab) =>
+      getPublishedNotifications({ ...base, lifecycleStatus: tab === "all" ? undefined : tab }).then((r) => r.total)
+    )
+  );
+  return Object.fromEntries(STATUS_TABS.map((tab, i) => [tab, totals[i]])) as Record<StatusTab, number>;
 }
 
 export async function getNotificationBySlug(slug: string) {

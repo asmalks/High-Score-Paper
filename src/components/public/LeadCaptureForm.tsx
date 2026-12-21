@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { INDIA_STATES } from "@/lib/constants/india-geography";
 import { CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
+import { useTurnstile } from "@/components/public/useTurnstile";
 
 interface LeadCaptureFormProps {
   campaignId?: string | null;
@@ -27,6 +28,7 @@ export function LeadCaptureForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { ref: turnstileRef, token, enabled: botCheck } = useTurnstile(!submitted);
 
   const [form, setForm] = useState({
     name: "",
@@ -71,6 +73,7 @@ export function LeadCaptureForm({
           ...form,
           campaign_id: campaignId,
           source_page: pathname || "/",
+          turnstile_token: token,
         }),
       });
       const json = await res.json();
@@ -238,9 +241,10 @@ export function LeadCaptureForm({
           </span>
         </label>
 
+        {botCheck && <div ref={turnstileRef} />}
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || (botCheck && !token)}
           className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#111315] hover:bg-[#10b981] text-white font-semibold py-3 px-6 text-sm transition cursor-pointer disabled:opacity-60"
         >
           {submitting ? "Submitting..." : ctaLabel}

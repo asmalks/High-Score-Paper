@@ -22,7 +22,6 @@ export default async function CoursesPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Learning Programs"
         title="Courses &amp; Exam Coaching"
         description="Structured learning programs and mentor-led preparation tailored for Central and State government competitive examinations."
         breadcrumbs={[

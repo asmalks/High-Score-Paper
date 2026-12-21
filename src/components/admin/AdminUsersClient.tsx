@@ -29,12 +29,12 @@ export function AdminUsersClient() {
     email: "",
     password: "",
     role_slug: "content_manager",
-    can_publish: false,
-    can_archive: false,
+    can_publish: true,
+    can_archive: true,
     can_manage_leads: true,
-    can_manage_ads: false,
+    can_manage_ads: true,
     can_manage_seo: true,
-    can_manage_homepage: false,
+    can_manage_homepage: true,
   });
 
   const loadUsers = useCallback(async () => {
@@ -69,12 +69,12 @@ export function AdminUsersClient() {
 
   async function togglePermission(user: AdminUserRow, permKey: string, nextVal: boolean) {
     const currentPerms = user.admin_permissions ?? {
-      can_publish: false,
-      can_archive: false,
+      can_publish: true,
+      can_archive: true,
       can_manage_leads: true,
-      can_manage_ads: false,
+      can_manage_ads: true,
       can_manage_seo: true,
-      can_manage_homepage: false,
+      can_manage_homepage: true,
     };
 
     await fetch("/api/admin/users", {

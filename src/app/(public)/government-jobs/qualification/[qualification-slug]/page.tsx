@@ -1,24 +1,40 @@
+import { notFound } from "next/navigation";
 import { DEFAULT_QUALIFICATIONS } from "@/lib/constants/india-geography";
 import { JobsListingTemplate } from "@/components/public/JobsListingTemplate";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { hasActiveListingQuery, type RawSearchParams } from "@/lib/notifications/listing-params";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ "qualification-slug": string }> }) {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ "qualification-slug": string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
   const { "qualification-slug": slug } = await params;
   const q = DEFAULT_QUALIFICATIONS.find((item) => item.slug === slug);
   const label = q?.name ?? slug;
   return buildPageMetadata({
     title: `${label} Government Jobs`,
-    description: `Verified Central and State government job notifications for ${label} candidates.`,
+    description: `Central and state government job notifications open to ${label} candidates.`,
     path: `/government-jobs/qualification/${slug}`,
+    noIndex: hasActiveListingQuery(await searchParams),
   });
 }
 
-export default async function QualificationJobsPage({ params }: { params: Promise<{ "qualification-slug": string }> }) {
+export default async function QualificationJobsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ "qualification-slug": string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
   const { "qualification-slug": slug } = await params;
   const q = DEFAULT_QUALIFICATIONS.find((item) => item.slug === slug);
-  const label = q?.name ?? slug;
+  if (!q) notFound();
+  const label = q.name;
 
   return (
     <JobsListingTemplate
@@ -30,7 +46,9 @@ export default async function QualificationJobsPage({ params }: { params: Promis
         { name: "Government Jobs", path: "/government-jobs" },
         { name: label, path: `/government-jobs/qualification/${slug}` },
       ]}
-      filters={{ qualificationSlug: slug }}
+      searchParams={await searchParams}
+      fixedFilters={{ qualificationSlug: slug }}
+      locked={["qualification"]}
     />
   );
 }

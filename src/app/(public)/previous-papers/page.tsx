@@ -27,9 +27,8 @@ export default async function PreviousPapersPage({
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="PYQ Archive"
         title="Previous-Year Question Papers"
-        description="Browse verified previous-year question papers and official answer keys organized by examination and year."
+        description="Previous-year question papers and official answer keys, sorted by exam and year."
         breadcrumbs={[
           { name: "Home", path: "/" },
           { name: "Previous Papers", path: "/previous-papers" },

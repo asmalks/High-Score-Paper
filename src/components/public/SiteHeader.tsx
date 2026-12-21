@@ -2,11 +2,80 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { NavItem, SiteSettings } from "@/lib/data/public-queries";
 import { SearchBar } from "@/components/public/SearchBar";
 import { BrandMark } from "@/components/public/BrandMark";
+import { withCmsExtras, isEntryActive, type MenuEntry, type MenuLink } from "@/components/public/nav-config";
 import { Menu, X, ChevronDown, Search } from "lucide-react";
+
+function MenuItemLink({ link, onNavigate }: { link: MenuLink; onNavigate?: () => void }) {
+  return (
+    <Link
+      href={link.href}
+      onClick={onNavigate}
+      target={link.external ? "_blank" : undefined}
+      rel={link.external ? "noopener noreferrer" : undefined}
+      className="block rounded-xl px-3.5 py-2 hover:bg-slate-50"
+    >
+      <span className="block text-sm font-medium text-slate-900">{link.label}</span>
+      {link.hint && <span className="block text-xs text-slate-500 leading-snug mt-0.5">{link.hint}</span>}
+    </Link>
+  );
+}
+
+function Badge({ text }: { text: string }) {
+  return (
+    <span className="rounded-full bg-[#dcfce7] text-[#15803d] px-1.5 py-0.5 text-[10px] font-bold leading-none">
+      {text}
+    </span>
+  );
+}
+
+function DesktopEntry({ entry, active }: { entry: MenuEntry; active: boolean }) {
+  const labelClass = `inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap transition ${
+    active ? "text-slate-950 font-semibold" : "font-medium text-slate-500 hover:text-slate-950"
+  }`;
+
+  if (!entry.children?.length) {
+    return (
+      <Link href={entry.href} className={`${labelClass} shrink-0`} aria-current={active ? "page" : undefined}>
+        {entry.label}
+        {entry.badge && <Badge text={entry.badge} />}
+      </Link>
+    );
+  }
+
+  const wide = entry.children.some((c) => c.hint);
+  return (
+    <div className="relative group shrink-0">
+      {/* "More" has no page of its own, so it opens the menu instead of navigating. */}
+      {entry.id === "more" ? (
+        <button type="button" className={`${labelClass} cursor-pointer`}>
+          {entry.label}
+          <ChevronDown className="h-3.5 w-3.5 opacity-50" />
+        </button>
+      ) : (
+        <Link href={entry.href} className={labelClass}>
+          {entry.label}
+          {entry.badge && <Badge text={entry.badge} />}
+          <ChevronDown className="h-3.5 w-3.5 opacity-50" />
+        </Link>
+      )}
+      <div
+        className={`hidden group-hover:block group-focus-within:block absolute top-full pt-3 z-50 ${
+          entry.id === "more" ? "right-0" : "left-0"
+        } ${wide ? "w-72" : "w-56"}`}
+      >
+        <div className="rounded-2xl border border-slate-100 bg-white shadow-xl p-2 space-y-0.5">
+          {entry.children.map((child) => (
+            <MenuItemLink key={child.label} link={child} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function SiteHeader({
   settings,
@@ -19,11 +88,13 @@ export function SiteHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const headerLinks = navItems.filter((item) => item.location === "header");
-  const ctaNav = headerLinks.find((item) => item.href === "/contact");
-  const navPool = headerLinks.filter((item) => item.href !== "/contact" && item.href !== "/");
-  const primaryLinks = navPool.slice(0, 5);
-  const overflowLinks = navPool.slice(5);
+  const { menu, cta } = withCmsExtras(navItems.filter((item) => item.location === "header"));
+
+  // Close the drawer and search after navigating.
+  useEffect(() => {
+    setMobileOpen(false);
+    setSearchOpen(false);
+  }, [pathname]);
 
   return (
     <>
@@ -49,84 +120,9 @@ export function SiteHeader({
           </Link>
 
           <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-6 min-w-0">
-            {primaryLinks.map((item) => {
-              const isActive = pathname.startsWith(item.href);
-
-              if (item.href === "/government-jobs") {
-                return (
-                  <div key={item.id} className="relative group shrink-0">
-                    <Link
-                      href={item.href}
-                      className={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap transition ${
-                        isActive || pathname.startsWith("/notifications")
-                          ? "text-slate-950 font-semibold"
-                          : "text-slate-500 hover:text-slate-950"
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      <span className="rounded-full bg-[#dcfce7] text-[#15803d] px-1.5 py-0.5 text-[10px] font-bold leading-none">
-                        Live
-                      </span>
-                      <ChevronDown className="h-3.5 w-3.5 opacity-50" />
-                    </Link>
-                    <div className="hidden group-hover:block group-focus-within:block absolute left-0 top-full pt-3 w-56 z-50">
-                      <div className="rounded-2xl border border-slate-100 bg-white shadow-xl p-2 space-y-0.5 text-sm">
-                        <Link href="/government-jobs" className="block rounded-xl px-3.5 py-2 hover:bg-slate-50 font-medium text-slate-900">
-                          All Government Jobs
-                        </Link>
-                        <Link href="/government-jobs/central" className="block rounded-xl px-3.5 py-2 hover:bg-slate-50 text-slate-600">
-                          Central Government
-                        </Link>
-                        <Link href="/government-jobs/states" className="block rounded-xl px-3.5 py-2 hover:bg-slate-50 text-slate-600">
-                          28 States &amp; 8 UTs
-                        </Link>
-                        <Link href="/notifications" className="block rounded-xl px-3.5 py-2 hover:bg-slate-50 text-slate-600">
-                          Latest Notifications
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  target={item.is_external ? "_blank" : undefined}
-                  rel={item.is_external ? "noopener noreferrer" : undefined}
-                  className={`text-[13px] font-medium whitespace-nowrap shrink-0 transition ${
-                    isActive ? "text-slate-950 font-semibold" : "text-slate-500 hover:text-slate-950"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-
-            {overflowLinks.length > 0 && (
-              <div className="relative group shrink-0">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-[13px] font-medium text-slate-500 hover:text-slate-950 whitespace-nowrap cursor-pointer"
-                >
-                  More <ChevronDown className="h-3.5 w-3.5 opacity-50" />
-                </button>
-                <div className="hidden group-hover:block group-focus-within:block absolute right-0 top-full pt-3 w-52 z-50">
-                  <div className="rounded-2xl border border-slate-100 bg-white shadow-xl p-2 space-y-0.5 text-sm">
-                    {overflowLinks.map((extra) => (
-                      <Link
-                        key={extra.id}
-                        href={extra.href}
-                        className="block rounded-xl px-3.5 py-2 hover:bg-slate-50 text-slate-700 font-medium"
-                      >
-                        {extra.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+            {menu.map((entry) => (
+              <DesktopEntry key={entry.id} entry={entry} active={isEntryActive(entry, pathname)} />
+            ))}
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
@@ -140,10 +136,10 @@ export function SiteHeader({
             </button>
 
             <Link
-              href={ctaNav?.href || "/contact"}
+              href={cta.href}
               className="hidden sm:inline-flex items-center justify-center rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0"
             >
-              {ctaNav?.label || "Free Guidance"}
+              {cta.label}
             </Link>
 
             <button
@@ -167,19 +163,36 @@ export function SiteHeader({
         )}
 
         {mobileOpen && (
-          <div className="lg:hidden border-t border-slate-100 bg-white px-4 py-4 space-y-4">
+          <div className="lg:hidden border-t border-slate-100 bg-white px-4 py-4 space-y-4 max-h-[calc(100vh-4rem)] overflow-y-auto">
             <SearchBar placeholder="Search jobs, exams, syllabus..." />
-            <nav className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-              {headerLinks.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  {item.label}
-                </Link>
-              ))}
+            <nav aria-label="Mobile Navigation" className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+              {menu.map((entry) =>
+                entry.children?.length ? (
+                  <div key={entry.id}>
+                    <p className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{entry.label}</p>
+                    {entry.children.map((child) => (
+                      <MenuItemLink key={child.label} link={child} onNavigate={() => setMobileOpen(false)} />
+                    ))}
+                  </div>
+                ) : (
+                  <Link
+                    key={entry.id}
+                    href={entry.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 text-sm font-semibold text-slate-900 sm:col-span-2"
+                  >
+                    {entry.label}
+                    {entry.hint && <span className="text-xs font-medium text-slate-500 text-right">{entry.hint}</span>}
+                  </Link>
+                ),
+              )}
+              <Link
+                href={cta.href}
+                onClick={() => setMobileOpen(false)}
+                className="sm:col-span-2 inline-flex items-center justify-center rounded-full bg-[#111315] hover:bg-[#10b981] text-white px-5 py-2.5 text-sm font-semibold transition"
+              >
+                {cta.label}
+              </Link>
             </nav>
           </div>
         )}

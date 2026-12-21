@@ -18,7 +18,6 @@ export default async function DailyCurrentAffairsPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Daily Briefing"
         title="Daily Current Affairs"
         description="Latest daily developments curated for government examination preparation."
         breadcrumbs={[

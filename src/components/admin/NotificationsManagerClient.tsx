@@ -53,7 +53,13 @@ export function NotificationsManagerClient() {
     });
     const json = await res.json();
     if (res.ok) {
-      setMessage(`Updated ${json.updated} notification(s) to ${publication_status}.`);
+      const skipped: string[] = json.skipped ?? [];
+      setMessage(
+        `Updated ${json.updated} notification(s) to ${publication_status}.` +
+          (skipped.length
+            ? ` Not published (missing the official PDF or summary, or an AI draft still waiting for Verify): ${skipped.join("; ")}.`
+            : "")
+      );
       setSelectedIds([]);
       await load();
     } else {
@@ -218,12 +224,20 @@ export function NotificationsManagerClient() {
                   <td className="px-4 py-3 text-xs text-slate-700 capitalize">{item.lifecycle_status.replace(/_/g, " ")}</td>
                   <td className="px-4 py-3 text-xs text-slate-600">{item.application_closing_date ?? "TBA"}</td>
                   <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/admin/notifications/${item.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                    >
-                      <Edit3 className="h-3 w-3" /> Edit
-                    </Link>
+                    <div className="inline-flex flex-wrap justify-end gap-1.5">
+                      <Link
+                        href={item.publication_status === "published" ? `/admin/intake/update/${item.id}` : `/admin/intake/verify/${item.id}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        {item.publication_status === "published" ? "Update from source" : "Verify"}
+                      </Link>
+                      <Link
+                        href={`/admin/notifications/${item.id}/edit`}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        <Edit3 className="h-3 w-3" /> Edit
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))

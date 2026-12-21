@@ -1,5 +1,6 @@
 "use client";
 
+import { getLiveStatus } from "@/lib/notifications/status";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -25,7 +26,7 @@ export function LatestNotificationsBoard({
       .filter((n) => {
         if (tab === "central" && n.jurisdiction_level !== "central") return false;
         if (tab === "state" && n.jurisdiction_level !== "state" && n.jurisdiction_level !== "ut") return false;
-        if (tab === "open" && n.lifecycle_status !== "application_open") return false;
+        if (tab === "open" && getLiveStatus(n) !== "application_open") return false;
 
         if (qual !== "all") {
           const qs = (n.qualification_summary || "").toLowerCase();

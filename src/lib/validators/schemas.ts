@@ -145,7 +145,7 @@ export const leadSubmissionSchema = z.object({
   consent_given: z.literal(true, {
     errorMap: () => ({ message: "Consent is required to submit your request." }),
   }),
-  website_hp: z.string().max(0).optional(), // Honeypot field
+  website_hp: z.string().max(500).optional(), // Honeypot: accepted here, quietly discarded by the route
   turnstile_token: z.string().optional(),
 });
 
@@ -184,3 +184,85 @@ export const currentAffairsSchema = z.object({
   meta_description: z.string().trim().max(200).optional().nullable(),
   robots_directive: z.string().trim().default("index,follow"),
 });
+
+export const CORRECTION_CONTENT_TYPES = [
+  "notification",
+  "exam",
+  "syllabus",
+  "question_paper",
+  "study_material",
+  "article",
+  "current_affairs",
+  "gk",
+  "other",
+] as const;
+
+export const CORRECTION_STATUSES = ["new", "reviewing", "fixed", "rejected"] as const;
+
+/** Public "Report incorrect information" form. */
+export const correctionReportSchema = z.object({
+  content_type: z.enum(CORRECTION_CONTENT_TYPES),
+  content_id: z.string().uuid().optional().nullable(),
+  content_title: z.string().trim().min(1).max(300),
+  page_path: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^\/[^\s]*$/, "Invalid page"),
+  field: z.string().trim().min(2, "Tell us what is wrong").max(120),
+  correct_value: z.string().trim().min(2, "Tell us the correct information").max(1000),
+  source_url: z
+    .string()
+    .trim()
+    .max(500)
+    .url("Enter a full link starting with https://")
+    .refine((u) => /^https?:\/\//i.test(u), "Enter a full link starting with https://")
+    .optional()
+    .or(z.literal("")),
+  details: z.string().trim().max(1000).optional().or(z.literal("")),
+  reporter_contact: z.string().trim().max(160).optional().or(z.literal("")),
+  website_hp: z.string().max(200).optional(),
+  turnstile_token: z.string().max(4000).optional(),
+});
+
+export type CorrectionReportInput = z.infer<typeof correctionReportSchema>;
+
+export const correctionReviewSchema = z.object({
+  status: z.enum(CORRECTION_STATUSES),
+  admin_note: z.string().trim().max(1000).optional().or(z.literal("")),
+});
+
+export const INTERVIEW_OUTCOMES = ["selected", "not_selected", "awaiting", "not_shared"] as const;
+
+const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
+
+/** Public "Share your interview experience" form. Published only after an editor checks it. */
+export const interviewExperienceSchema = z.object({
+  exam_id: z.string().uuid().optional().or(z.literal("")),
+  exam_name: z.string().trim().min(2, "Which exam was the interview for?").max(160),
+  post_name: optionalText(160),
+  interview_year: z.coerce
+    .number()
+    .int()
+    .min(1990, "Enter the year of the interview")
+    .max(2100, "Enter the year of the interview")
+    .optional()
+    .or(z.literal("")),
+  board_name: optionalText(160),
+  duration_minutes: z.coerce.number().int().min(1).max(600).optional().or(z.literal("")),
+  outcome: z.enum(INTERVIEW_OUTCOMES).default("not_shared"),
+  questions_text: z
+    .string()
+    .trim()
+    .min(20, "List at least a few of the questions you were asked")
+    .max(8000, "That's too long. Keep it under 8,000 characters."),
+  experience_text: optionalText(8000),
+  tips_text: optionalText(3000),
+  display_name: optionalText(60),
+  contact: optionalText(160),
+  consent: z.literal(true, { errorMap: () => ({ message: "Please agree so we can publish your experience" }) }),
+  website_hp: z.string().max(200).optional(),
+  turnstile_token: z.string().max(4000).optional(),
+});
+
+export type InterviewExperienceInput = z.infer<typeof interviewExperienceSchema>;

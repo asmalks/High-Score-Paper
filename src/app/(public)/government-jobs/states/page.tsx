@@ -18,7 +18,6 @@ export default async function StatesDirectoryPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Regional Portals"
         title="State &amp; Union Territory Government Jobs"
         description="Select a State or Union Territory below to view its active recruitment notifications, State PSC updates, and department vacancies."
         breadcrumbs={[

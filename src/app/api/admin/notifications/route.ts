@@ -7,6 +7,8 @@ import { revalidateContent } from "@/lib/cache/revalidate";
 import { slugify } from "@/lib/seo/metadata";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getPreviewDb, persistPreviewDb, newPreviewUuid } from "@/lib/preview/local-store";
+import { aiDraftGate, publishRequirementError } from "@/lib/intake/publish-rules";
+import { normaliseChildren, replaceChildrenInPreview } from "@/lib/notifications/children";
 
 export async function GET() {
   try {
@@ -46,10 +48,21 @@ export async function POST(req: NextRequest) {
       if (body.publication_status === "archived" && !admin.permissions.can_archive && admin.role !== "super_admin") {
         return NextResponse.json({ error: "Permission denied to bulk archive." }, { status: 403 });
       }
+      // Bulk publish follows the same rules as publishing one at a time.
+      const blocked = (row: Record<string, unknown>) =>
+        body.publication_status === "published" &&
+        (Boolean(publishRequirementError(row as { short_description?: string; official_notification_pdf_url?: string })) ||
+          Boolean(aiDraftGate(row, "published")));
+
       if (!isSupabaseConfigured()) {
         const db = getPreviewDb();
         let count = 0;
+        const skipped: string[] = [];
         db.notifications = db.notifications.map((n) => {
+          if (body.ids.includes(n.id) && blocked(n)) {
+            skipped.push(String(n.title));
+            return n;
+          }
           if (body.ids.includes(n.id)) {
             count++;
             return {
@@ -64,7 +77,7 @@ export async function POST(req: NextRequest) {
         persistPreviewDb();
         await logAuditEvent({ admin, action: "bulk_update", entityType: "notifications", summary: `Bulk updated ${count} notifications` });
         revalidateContent("notifications");
-        return NextResponse.json({ updated: count });
+        return NextResponse.json({ updated: count, skipped });
       }
 
       const supabase = await createSupabaseServerClient();
@@ -75,18 +88,27 @@ export async function POST(req: NextRequest) {
       if (body.lifecycle_status) updateFields.lifecycle_status = body.lifecycle_status;
       if (body.publication_status === "archived") updateFields.archived_at = new Date().toISOString();
 
-      const { error } = await supabase.from("notifications").update(updateFields).in("id", body.ids);
+      const { data: targets } = await supabase
+        .from("notifications")
+        .select("id, title, short_description, official_notification_pdf_url, drafted_with_ai, last_verified_at, publication_status")
+        .in("id", body.ids);
+      const skipped = (targets ?? []).filter(blocked).map((n) => String(n.title));
+      const allowedIds = (targets ?? []).filter((n) => !blocked(n)).map((n) => n.id);
+
+      const { error } = allowedIds.length
+        ? await supabase.from("notifications").update(updateFields).in("id", allowedIds)
+        : { error: null };
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
       await logAuditEvent({
         admin,
         action: "bulk_update",
         entityType: "notifications",
-        summary: `Bulk updated ${body.ids.length} notifications`,
+        summary: `Bulk updated ${allowedIds.length} notifications`,
         afterData: updateFields,
       });
       revalidateContent("notifications");
-      return NextResponse.json({ updated: body.ids.length });
+      return NextResponse.json({ updated: allowedIds.length, skipped });
     }
 
     const parsed = notificationSchema.safeParse(body);
@@ -99,15 +121,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Permission denied to publish notifications directly." }, { status: 403 });
     }
 
-    // Enforce minimum publication requirements (PRD §16.5 & §24.1)
-    if (input.publication_status === "published") {
-      if (!input.short_description.trim() || (!input.official_recruitment_url && !input.official_notification_pdf_url)) {
-        return NextResponse.json(
-          { error: "Before publishing, provide a short description and at least one verified official source URL or PDF." },
-          { status: 400 }
-        );
-      }
-    }
+    // Minimum to publish (PRD §16.5, §24.1; roadmap P1.3): a summary and the official PDF.
+    const publishProblem = input.publication_status === "published" ? publishRequirementError(input) : null;
+    if (publishProblem) return NextResponse.json({ error: publishProblem }, { status: 400 });
 
     if (!isSupabaseConfigured()) {
       const db = getPreviewDb();
@@ -132,13 +148,14 @@ export async function POST(req: NextRequest) {
         how_to_apply_html: sanitizeRichHtml(input.how_to_apply_html),
         required_documents_html: sanitizeRichHtml(input.required_documents_html),
         published_at: input.publication_status === "published" ? now : null,
-        last_verified_at: input.publication_status === "published" ? now : null,
+        last_verified_at: null,
         created_at: now,
         updated_at: now,
       };
       db.notifications.unshift(created);
       qualification_ids.forEach((qid) => db.notification_qualifications.push({ notification_id: createdId, qualification_id: qid }));
       if (linked_exam_id) db.exam_notifications.push({ exam_id: linked_exam_id, notification_id: createdId, cycle_year: new Date().getFullYear() });
+      replaceChildrenInPreview(db as unknown as Record<string, Array<Record<string, unknown>>>, createdId, normaliseChildren(body), newPreviewUuid);
       persistPreviewDb();
       await logAuditEvent({ admin, action: "create", entityType: "notification", entityId: createdId, summary: `Created notification: ${created.title}` });
       revalidateContent("notifications", `/notifications/${created.slug}`);
@@ -168,100 +185,24 @@ export async function POST(req: NextRequest) {
       how_to_apply_html: sanitizeRichHtml(input.how_to_apply_html),
       required_documents_html: sanitizeRichHtml(input.required_documents_html),
       published_at: input.publication_status === "published" ? new Date().toISOString() : null,
-      last_verified_at: input.publication_status === "published" ? new Date().toISOString() : null,
+      // "Checked against the official notification" is earned on the Verify screen, not by publishing.
+      last_verified_at: null,
       created_by: admin.id,
       updated_by: admin.id,
     };
 
-    const { data: created, error } = await supabase
-      .from("notifications")
-      .insert(record)
-      .select()
-      .single();
-
-    if (error || !created) {
-      return NextResponse.json({ error: error?.message ?? "Failed to create notification" }, { status: 400 });
+    // One transaction: the notification and every row, or nothing (migration 0012).
+    const { data: createdId, error: saveError } = await supabase.rpc("save_notification", {
+      p_id: null,
+      p_record: record,
+      p_children: { ...normaliseChildren(body), qualification_ids, linked_exam_id: linked_exam_id ?? null },
+      p_update: null,
+    });
+    if (saveError || !createdId) {
+      return NextResponse.json({ error: saveError?.message ?? "Failed to create notification" }, { status: 400 });
     }
-
-    // Link qualifications & exam & optional sub-items
-    if (qualification_ids.length > 0) {
-      await supabase
-        .from("notification_qualifications")
-        .insert(qualification_ids.map((qid) => ({ notification_id: created.id, qualification_id: qid })));
-    }
-    if (linked_exam_id) {
-      await supabase.from("exam_notifications").insert({
-        exam_id: linked_exam_id,
-        notification_id: created.id,
-        cycle_year: new Date().getFullYear(),
-      });
-    }
-
-    if (Array.isArray(body.vacancies) && body.vacancies.length > 0) {
-      await supabase.from("notification_vacancies").insert(
-        body.vacancies.map((v: Record<string, unknown>, idx: number) => ({
-          notification_id: created.id,
-          post_name: String(v.post_name ?? ""),
-          category_name: String(v.category_name ?? "Total"),
-          vacancy_count: v.vacancy_count !== undefined && v.vacancy_count !== "" ? Number(v.vacancy_count) : null,
-          vacancy_note: v.vacancy_note ? String(v.vacancy_note) : null,
-          pay_level: v.pay_level ? String(v.pay_level) : null,
-          sort_order: idx,
-        }))
-      );
-    }
-
-    if (Array.isArray(body.dates) && body.dates.length > 0) {
-      await supabase.from("notification_dates").insert(
-        body.dates.map((d: Record<string, unknown>, idx: number) => ({
-          notification_id: created.id,
-          event_type: String(d.event_type ?? "other"),
-          event_label: String(d.event_label ?? ""),
-          exact_date: d.exact_date ? String(d.exact_date) : null,
-          date_precision: String(d.date_precision ?? "exact"),
-          display_text: String(d.display_text ?? "To be announced"),
-          sort_order: idx,
-        }))
-      );
-    }
-
-    if (Array.isArray(body.fees) && body.fees.length > 0) {
-      await supabase.from("notification_fees").insert(
-        body.fees.map((f: Record<string, unknown>, idx: number) => ({
-          notification_id: created.id,
-          applicant_category: String(f.applicant_category ?? "General / UR"),
-          fee_display_text: String(f.fee_display_text ?? "Refer to official notification"),
-          exemption_note: f.exemption_note ? String(f.exemption_note) : null,
-          sort_order: idx,
-        }))
-      );
-    }
-
-    if (Array.isArray(body.eligibility) && body.eligibility.length > 0) {
-      await supabase.from("notification_eligibility").insert(
-        body.eligibility.map((e: Record<string, unknown>, idx: number) => ({
-          notification_id: created.id,
-          post_name: e.post_name ? String(e.post_name) : null,
-          educational_qualification: String(e.educational_qualification ?? "Refer to official notification"),
-          official_wording: e.official_wording ? String(e.official_wording) : null,
-          simplified_explanation: e.simplified_explanation ? String(e.simplified_explanation) : null,
-          sort_order: idx,
-        }))
-      );
-    }
-
-    if (Array.isArray(body.documents) && body.documents.length > 0) {
-      await supabase.from("notification_documents").insert(
-        body.documents.map((d: Record<string, unknown>, idx: number) => ({
-          notification_id: created.id,
-          document_type: String(d.document_type ?? "official_pdf"),
-          title: String(d.title ?? "Official Document"),
-          language_label: String(d.language_label ?? "English"),
-          external_url: d.external_url ? String(d.external_url) : null,
-          sort_order: idx,
-        }))
-      );
-    }
+    const { data: created } = await supabase.from("notifications").select("*").eq("id", createdId).single();
+    if (!created) return NextResponse.json({ error: "Saved, but couldn't read it back." }, { status: 500 });
 
     await logAuditEvent({
       admin,

@@ -28,7 +28,6 @@ export default async function ArticleCategoryPage({ params }: { params: Promise<
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Article Category"
         title={label}
         description={`Curated guides and strategies under ${label}.`}
         breadcrumbs={[

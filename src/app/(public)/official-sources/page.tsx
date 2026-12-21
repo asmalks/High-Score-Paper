@@ -7,7 +7,7 @@ export const revalidate = 300;
 
 export const metadata = buildPageMetadata({
   title: "Official Government Recruitment Sources",
-  description: "Directory of verified official government portals and recruitment boards referenced across our platform.",
+  description: "The official government portals and recruitment boards we take every notification from.",
   path: "/official-sources",
 });
 
@@ -17,7 +17,6 @@ export default async function OfficialSourcesPage() {
   return (
     <div className="bg-[#f8fafc] min-h-screen">
       <PageHeroHeader
-        eyebrow="Source Verification"
         title="Official Government Sources"
         description="We verify recruitment notices against these official government portals. Always complete applications exclusively on official domains."
         breadcrumbs={[

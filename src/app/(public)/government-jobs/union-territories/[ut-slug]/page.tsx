@@ -2,10 +2,17 @@ import { notFound } from "next/navigation";
 import { INDIA_UNION_TERRITORIES } from "@/lib/constants/india-geography";
 import { JobsListingTemplate } from "@/components/public/JobsListingTemplate";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { hasActiveListingQuery, type RawSearchParams } from "@/lib/notifications/listing-params";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ "ut-slug": string }> }) {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ "ut-slug": string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
   const { "ut-slug": slug } = await params;
   const ut = INDIA_UNION_TERRITORIES.find((u) => u.slug === slug);
   if (!ut) return {};
@@ -14,10 +21,17 @@ export async function generateMetadata({ params }: { params: Promise<{ "ut-slug"
     title: `${ut.name} Government Jobs & ${ut.authority} Notifications`,
     description: `Latest ${ut.name} government recruitment notifications, ${ut.authority} vacancies, and official exam notices.`,
     path: `/government-jobs/union-territories/${ut.slug}`,
+    noIndex: hasActiveListingQuery(await searchParams),
   });
 }
 
-export default async function UtJobsPage({ params }: { params: Promise<{ "ut-slug": string }> }) {
+export default async function UtJobsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ "ut-slug": string }>;
+  searchParams: Promise<RawSearchParams>;
+}) {
   const { "ut-slug": slug } = await params;
   const ut = INDIA_UNION_TERRITORIES.find((u) => u.slug === slug);
   if (!ut) notFound();
@@ -33,7 +47,9 @@ export default async function UtJobsPage({ params }: { params: Promise<{ "ut-slu
         { name: "States & UTs", path: "/government-jobs/states" },
         { name: ut.name, path: `/government-jobs/union-territories/${ut.slug}` },
       ]}
-      filters={{ utSlug: ut.slug }}
+      searchParams={await searchParams}
+      fixedFilters={{ utSlug: ut.slug }}
+      locked={["state", "jurisdiction"]}
     />
   );
 }

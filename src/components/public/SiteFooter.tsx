@@ -86,6 +86,28 @@ export function SiteFooter({
               Free Guidance
             </Link>
           </div>
+          <ul className="space-y-2 pt-2 text-xs text-slate-500">
+            <li>
+              <Link href="/exam-calendar" className="hover:text-slate-900 transition">
+                Exam calendar
+              </Link>
+            </li>
+            <li>
+              <Link href="/gk" className="hover:text-slate-900 transition">
+                GK library
+              </Link>
+            </li>
+            <li>
+              <Link href="/interview-corner" className="hover:text-slate-900 transition">
+                Interview Corner
+              </Link>
+            </li>
+            <li>
+              <Link href="/community" className="hover:text-slate-900 transition">
+                Telegram and WhatsApp groups
+              </Link>
+            </li>
+          </ul>
         </div>
       </div>
 

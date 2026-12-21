@@ -99,7 +99,7 @@ CREATE TABLE public.website_settings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   setting_key text NOT NULL UNIQUE DEFAULT 'global',
   site_name text NOT NULL DEFAULT 'High Score Paper',
-  site_tagline text NOT NULL DEFAULT 'Your Government Exam Journey Starts Here.',
+  site_tagline text NOT NULL DEFAULT 'Government jobs, checked against the official PDF',
   site_description text NOT NULL DEFAULT 'Verified government job notifications, examination profiles, syllabuses, previous-year question papers, and preparation resources across India.',
   logo_media_id uuid REFERENCES public.media_assets(id) ON DELETE SET NULL,
   favicon_media_id uuid REFERENCES public.media_assets(id) ON DELETE SET NULL,

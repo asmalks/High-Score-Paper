@@ -193,10 +193,10 @@ ON CONFLICT DO NOTHING;
 
 -- 13. Homepage Sections (PRD §4.1)
 INSERT INTO public.homepage_sections (section_key, title, subtitle, cta_label, cta_href, sort_order, is_enabled) VALUES
-  ('hero', 'Your Government Exam Journey Starts Here.', 'Discover the latest government job notifications, explore complete exam syllabuses and prepare with reliable study resources — all in one place.', 'Explore Government Jobs', '/government-jobs', 1, true),
+  ('hero', 'Government job notifications, checked against the official PDF.', 'Last dates, vacancies, fees and eligibility for each recruitment, with the official links, the syllabus and previous papers on the same page.', 'See open jobs', '/government-jobs', 1, true),
   ('browse_category', 'Browse by Category', 'Explore central and state recruitment boards across major sectors.', 'View All Jobs', '/government-jobs', 2, true),
-  ('latest_notifications', 'Latest Government Notifications', 'Verified recruitment updates with official source attribution and closing dates.', 'View All Notifications', '/notifications', 3, true),
-  ('browse_state', 'Browse by State & Union Territory', 'Dedicated recruitment portals for all 28 Indian States and 8 Union Territories.', 'All States & UTs', '/government-jobs/states', 4, true),
+  ('latest_notifications', 'Latest Government Notifications', 'Newest first. Each one links to the official notification.', 'View All Notifications', '/notifications', 3, true),
+  ('browse_state', 'Browse by State & Union Territory', 'Kerala first; other states are added one at a time.', 'All States & UTs', '/government-jobs/states', 4, true),
   ('popular_exams', 'Popular Examinations', 'Permanent examination profiles, eligibility, patterns and connected recruitment cycles.', 'Browse Exam Directory', '/exams', 5, true),
   ('syllabus_resources', 'Syllabus & Preparation Resources', 'Structured subject-wise syllabuses, previous-year papers and downloadable revision guides.', 'Explore Study Materials', '/study-materials', 6, true),
   ('current_affairs', 'Current Affairs & Daily Analysis', 'Daily exam-oriented national, international, economy and policy updates.', 'Read Daily Current Affairs', '/current-affairs', 7, true),

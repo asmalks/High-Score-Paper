@@ -7,6 +7,8 @@ import { revalidateContent } from "@/lib/cache/revalidate";
 import { slugify } from "@/lib/seo/metadata";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getPreviewDb, persistPreviewDb, newPreviewUuid } from "@/lib/preview/local-store";
+import { aiDraftGate, publishRequirementError, verificationAfterEdit } from "@/lib/intake/publish-rules";
+import { normaliseChildren, replaceChildrenInPreview } from "@/lib/notifications/children";
 
 export async function GET(
   _req: NextRequest,
@@ -94,12 +96,16 @@ export async function PATCH(
     if (input.publication_status === "archived" && !admin.permissions.can_archive && admin.role !== "super_admin") {
       return NextResponse.json({ error: "Permission denied to archive." }, { status: 403 });
     }
+    const publishProblem = input.publication_status === "published" ? publishRequirementError(input) : null;
+    if (publishProblem) return NextResponse.json({ error: publishProblem }, { status: 400 });
 
     if (!isSupabaseConfigured()) {
       const db = getPreviewDb();
       const idx = db.notifications.findIndex((n) => n.id === id);
       if (idx === -1) return NextResponse.json({ error: "Notification not found" }, { status: 404 });
       const beforeRow = db.notifications[idx];
+      const aiGate = aiDraftGate(beforeRow, input.publication_status);
+      if (aiGate) return NextResponse.json({ error: aiGate }, { status: 400 });
       const computedLifecycle = calculateLifecycleStatus({
         openingDate: input.application_opening_date,
         closingDate: input.application_closing_date,
@@ -119,7 +125,7 @@ export async function PATCH(
         how_to_apply_html: sanitizeRichHtml(input.how_to_apply_html),
         required_documents_html: sanitizeRichHtml(input.required_documents_html),
         published_at: input.publication_status === "published" && !beforeRow.published_at ? now : beforeRow.published_at,
-        last_verified_at: input.publication_status === "published" ? now : beforeRow.last_verified_at,
+        ...verificationAfterEdit(beforeRow, input),
         updated_at: now,
       };
       db.notifications[idx] = updated;
@@ -127,26 +133,7 @@ export async function PATCH(
       qualification_ids.forEach((qid) => db.notification_qualifications.push({ notification_id: id, qualification_id: qid }));
       db.exam_notifications = db.exam_notifications.filter((e) => e.notification_id !== id);
       if (linked_exam_id) db.exam_notifications.push({ exam_id: linked_exam_id, notification_id: id, cycle_year: new Date().getFullYear() });
-      if (Array.isArray(body.vacancies)) {
-        db.notification_vacancies = db.notification_vacancies.filter((v) => v.notification_id !== id);
-        body.vacancies.forEach((v: Record<string, unknown>, i: number) => db.notification_vacancies.push({ id: newPreviewUuid(), notification_id: id, ...v, sort_order: i }));
-      }
-      if (Array.isArray(body.dates)) {
-        db.notification_dates = db.notification_dates.filter((d) => d.notification_id !== id);
-        body.dates.forEach((d: Record<string, unknown>, i: number) => db.notification_dates.push({ id: newPreviewUuid(), notification_id: id, ...d, sort_order: i }));
-      }
-      if (Array.isArray(body.fees)) {
-        db.notification_fees = db.notification_fees.filter((f) => f.notification_id !== id);
-        body.fees.forEach((f: Record<string, unknown>, i: number) => db.notification_fees.push({ id: newPreviewUuid(), notification_id: id, ...f, sort_order: i }));
-      }
-      if (Array.isArray(body.eligibility)) {
-        db.notification_eligibility = db.notification_eligibility.filter((e) => e.notification_id !== id);
-        body.eligibility.forEach((e: Record<string, unknown>, i: number) => db.notification_eligibility.push({ id: newPreviewUuid(), notification_id: id, ...e, sort_order: i }));
-      }
-      if (Array.isArray(body.documents)) {
-        db.notification_documents = db.notification_documents.filter((d) => d.notification_id !== id);
-        body.documents.forEach((d: Record<string, unknown>, i: number) => db.notification_documents.push({ id: newPreviewUuid(), notification_id: id, ...d, sort_order: i }));
-      }
+      replaceChildrenInPreview(db as unknown as Record<string, Array<Record<string, unknown>>>, id, normaliseChildren(body), newPreviewUuid);
       if (update_reason && update_reason.trim()) {
         db.notification_updates.unshift({
           id: newPreviewUuid(),
@@ -168,6 +155,8 @@ export async function PATCH(
 
     const { data: beforeRow } = await supabase.from("notifications").select("*").eq("id", id).single();
     if (!beforeRow) return NextResponse.json({ error: "Notification not found" }, { status: 404 });
+    const aiGate = aiDraftGate(beforeRow, input.publication_status);
+    if (aiGate) return NextResponse.json({ error: aiGate }, { status: 400 });
 
     const computedLifecycle = calculateLifecycleStatus({
       openingDate: input.application_opening_date,
@@ -193,146 +182,47 @@ export async function PATCH(
           ? new Date().toISOString()
           : beforeRow.published_at,
       archived_at: input.publication_status === "archived" ? new Date().toISOString() : null,
-      last_verified_at: input.publication_status === "published" ? new Date().toISOString() : beforeRow.last_verified_at,
+      ...verificationAfterEdit(beforeRow, input),
       updated_by: admin.id,
     };
 
-    const { data: updated, error } = await supabase
-      .from("notifications")
-      .update(record)
-      .eq("id", id)
-      .select()
-      .single();
+    // Update history entry (PRD §5.5 & §24.3), written in the same transaction as the change.
+    const closingChanged = (beforeRow.application_closing_date ?? null) !== (record.application_closing_date ?? null);
+    const vacanciesChanged = (beforeRow.total_vacancies ?? null) !== (record.total_vacancies ?? null);
+    const historyEntry =
+      update_reason && update_reason.trim()
+        ? {
+            update_title: "Notification details updated",
+            field_changed: closingChanged ? "application_closing_date" : vacanciesChanged ? "total_vacancies" : "general",
+            previous_value: closingChanged
+              ? String(beforeRow.application_closing_date ?? "N/A")
+              : vacanciesChanged
+              ? String(beforeRow.total_vacancies ?? "N/A")
+              : null,
+            new_value: closingChanged
+              ? String(record.application_closing_date ?? "N/A")
+              : vacanciesChanged
+              ? String(record.total_vacancies ?? "N/A")
+              : null,
+            reason: update_reason.trim(),
+            source_url: record.official_corrigendum_url || record.official_recruitment_url || null,
+            is_public_correction: true,
+            updated_by: admin.id,
+          }
+        : null;
 
-    if (error || !updated) {
-      return NextResponse.json({ error: error?.message ?? "Failed to update notification" }, { status: 400 });
+    // One transaction: the notification, every replaced set of rows and the history entry, or nothing.
+    const { error: saveError } = await supabase.rpc("save_notification", {
+      p_id: id,
+      p_record: record,
+      p_children: { ...normaliseChildren(body), qualification_ids, linked_exam_id: linked_exam_id ?? null },
+      p_update: historyEntry,
+    });
+    if (saveError) {
+      return NextResponse.json({ error: saveError.message }, { status: 400 });
     }
-
-    // Replace M2M qualifications
-    await supabase.from("notification_qualifications").delete().eq("notification_id", id);
-    if (qualification_ids.length > 0) {
-      await supabase
-        .from("notification_qualifications")
-        .insert(qualification_ids.map((qid) => ({ notification_id: id, qualification_id: qid })));
-    }
-
-    // Replace linked exam
-    await supabase.from("exam_notifications").delete().eq("notification_id", id);
-    if (linked_exam_id) {
-      await supabase.from("exam_notifications").insert({
-        exam_id: linked_exam_id,
-        notification_id: id,
-        cycle_year: new Date().getFullYear(),
-      });
-    }
-
-    // Replace child tables if provided
-    if (Array.isArray(body.vacancies)) {
-      await supabase.from("notification_vacancies").delete().eq("notification_id", id);
-      if (body.vacancies.length > 0) {
-        await supabase.from("notification_vacancies").insert(
-          body.vacancies.map((v: Record<string, unknown>, idx: number) => ({
-            notification_id: id,
-            post_name: String(v.post_name ?? ""),
-            category_name: String(v.category_name ?? "Total"),
-            vacancy_count: v.vacancy_count !== undefined && v.vacancy_count !== "" ? Number(v.vacancy_count) : null,
-            vacancy_note: v.vacancy_note ? String(v.vacancy_note) : null,
-            pay_level: v.pay_level ? String(v.pay_level) : null,
-            sort_order: idx,
-          }))
-        );
-      }
-    }
-
-    if (Array.isArray(body.dates)) {
-      await supabase.from("notification_dates").delete().eq("notification_id", id);
-      if (body.dates.length > 0) {
-        await supabase.from("notification_dates").insert(
-          body.dates.map((d: Record<string, unknown>, idx: number) => ({
-            notification_id: id,
-            event_type: String(d.event_type ?? "other"),
-            event_label: String(d.event_label ?? ""),
-            exact_date: d.exact_date ? String(d.exact_date) : null,
-            date_precision: String(d.date_precision ?? "exact"),
-            display_text: String(d.display_text ?? "To be announced"),
-            sort_order: idx,
-          }))
-        );
-      }
-    }
-
-    if (Array.isArray(body.fees)) {
-      await supabase.from("notification_fees").delete().eq("notification_id", id);
-      if (body.fees.length > 0) {
-        await supabase.from("notification_fees").insert(
-          body.fees.map((f: Record<string, unknown>, idx: number) => ({
-            notification_id: id,
-            applicant_category: String(f.applicant_category ?? "General / UR"),
-            fee_display_text: String(f.fee_display_text ?? "Refer to official notification"),
-            exemption_note: f.exemption_note ? String(f.exemption_note) : null,
-            sort_order: idx,
-          }))
-        );
-      }
-    }
-
-    if (Array.isArray(body.eligibility)) {
-      await supabase.from("notification_eligibility").delete().eq("notification_id", id);
-      if (body.eligibility.length > 0) {
-        await supabase.from("notification_eligibility").insert(
-          body.eligibility.map((e: Record<string, unknown>, idx: number) => ({
-            notification_id: id,
-            post_name: e.post_name ? String(e.post_name) : null,
-            educational_qualification: String(e.educational_qualification ?? "Refer to official notification"),
-            official_wording: e.official_wording ? String(e.official_wording) : null,
-            simplified_explanation: e.simplified_explanation ? String(e.simplified_explanation) : null,
-            sort_order: idx,
-          }))
-        );
-      }
-    }
-
-    if (Array.isArray(body.documents)) {
-      await supabase.from("notification_documents").delete().eq("notification_id", id);
-      if (body.documents.length > 0) {
-        await supabase.from("notification_documents").insert(
-          body.documents.map((d: Record<string, unknown>, idx: number) => ({
-            notification_id: id,
-            document_type: String(d.document_type ?? "official_pdf"),
-            title: String(d.title ?? "Official Document"),
-            language_label: String(d.language_label ?? "English"),
-            external_url: d.external_url ? String(d.external_url) : null,
-            sort_order: idx,
-          }))
-        );
-      }
-    }
-
-    // Record Notification Update History (PRD §5.5 & §24.3)
-    if (update_reason && update_reason.trim()) {
-      await supabase.from("notification_updates").insert({
-        notification_id: id,
-        update_title: "Notification Details Updated",
-        field_changed:
-          beforeRow.application_closing_date !== updated.application_closing_date
-            ? "application_closing_date"
-            : beforeRow.total_vacancies !== updated.total_vacancies
-            ? "total_vacancies"
-            : "general",
-        previous_value:
-          beforeRow.application_closing_date !== updated.application_closing_date
-            ? String(beforeRow.application_closing_date ?? "N/A")
-            : String(beforeRow.total_vacancies ?? "N/A"),
-        new_value:
-          beforeRow.application_closing_date !== updated.application_closing_date
-            ? String(updated.application_closing_date ?? "N/A")
-            : String(updated.total_vacancies ?? "N/A"),
-        reason: update_reason.trim(),
-        source_url: updated.official_corrigendum_url || updated.official_recruitment_url,
-        is_public_correction: true,
-        updated_by: admin.id,
-      });
-    }
+    const { data: updated } = await supabase.from("notifications").select("*").eq("id", id).single();
+    if (!updated) return NextResponse.json({ error: "Saved, but couldn't read it back." }, { status: 500 });
 
     // Redirect on slug change
     if (beforeRow.slug !== updated.slug && beforeRow.publication_status === "published") {

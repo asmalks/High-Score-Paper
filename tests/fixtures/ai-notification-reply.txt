@@ -1,0 +1,58 @@
+Here is the filled template:
+
+```
+=== NOTIFICATION ===
+**Title:** Kerala PSC Lower Division Clerk Recruitment 2026
+Post name: Lower Division Clerk
+Advertisement number: Category No. 123/2026
+Conducting body: Kerala Public Service Commission
+Level: State
+State or UT: Kerala
+Job category: State PSC
+Total vacancies: 1,200
+Qualification: Pass in SSLC or equivalent
+Age limit: 18 to 36 years as on 01.01.2026
+Age relaxation: OBC 3 years, SC/ST 5 years
+Salary: ₹26,500 – 60,700
+Job location: Across Kerala
+Application mode: online
+Notification date: 15/11/2026
+Application opens: 15 November 2026
+Last date: 2026-12-24
+Exam date: TBA
+Official notification PDF: https://www.keralapsc.gov.in/sites/default/files/2026-11/noti-123-26.pdf
+Official recruitment page: https://www.keralapsc.gov.in/notifications
+Apply online link: https://thulasi.psc.kerala.gov.in/thulasi/
+Summary: Kerala PSC invites applications for Lower Division Clerk. Apply online by 24 December 2026.
+
+--- VACANCIES ---
+| Post | Category | Count | Pay level |
+|---|---|---|---|
+| Lower Division Clerk | General | 800 | ₹26,500 – 60,700 |
+| Lower Division Clerk | Reserved | 400 | ₹26,500 – 60,700 |
+
+--- FEES ---
+Category | Fee | Note
+All candidates | Nil | No fee for Kerala PSC
+
+--- IMPORTANT DATES ---
+Event | Date | Note
+Admit card | TBA |
+Written exam | 20-03-2027 | Tentative
+
+--- ELIGIBILITY ---
+Post | Qualification
+Lower Division Clerk | SSLC or equivalent
+
+--- SELECTION PROCESS ---
+1. Written test (OMR)
+2. Document verification
+
+--- HOW TO APPLY ---
+- Register on the Kerala PSC One Time Registration portal
+- Apply against Category No. 123/2026
+
+--- DOCUMENTS REQUIRED ---
+- Not mentioned
+=== END ===
+```

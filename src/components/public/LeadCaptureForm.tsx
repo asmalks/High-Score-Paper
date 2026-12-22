@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { INDIA_STATES } from "@/lib/constants/india-geography";
-import { CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ArrowRight } from "lucide-react";
 import { useTurnstile } from "@/components/public/useTurnstile";
 
 interface LeadCaptureFormProps {
@@ -113,9 +113,6 @@ export function LeadCaptureForm({
   return (
     <div className="bento-card p-7 sm:p-8 space-y-5">
       <div className="space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 px-3 py-1 text-[11px] font-semibold text-emerald-800">
-          <ShieldCheck className="h-3.5 w-3.5" /> Free Academic Consultation
-        </div>
         <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">{heading}</h3>
         <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">{subheading}</p>
       </div>

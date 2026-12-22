@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sameText } from "@/lib/text";
 import { notFound } from "next/navigation";
 import {
   ArrowRight,
@@ -362,11 +363,17 @@ export default async function ExamRoadmapPage({ params }: { params: Promise<{ "e
                     {eligibility.map((el) => (
                       <li key={el.id} className="rounded-xl border border-slate-200/80 p-4 space-y-2">
                         <p className="font-semibold text-slate-900">{el.criterion_title}</p>
-                        <p className="text-sm text-slate-700">{el.simplified_explanation}</p>
-                        {el.official_wording && (
-                          <p className="text-xs text-slate-500">
-                            <span className="font-semibold uppercase tracking-wider">Official wording:</span> {el.official_wording}
-                          </p>
+                        {(el.simplified_explanation || el.official_wording) && (
+                          <p className="text-sm text-slate-700">{el.simplified_explanation || el.official_wording}</p>
+                        )}
+                        {/* The exact wording is only worth showing when it says something the plain version doesn't. */}
+                        {el.simplified_explanation && el.official_wording && !sameText(el.simplified_explanation, el.official_wording) && (
+                          <details className="text-xs">
+                            <summary className="cursor-pointer font-semibold text-slate-500 hover:text-slate-800">
+                              Exact wording in the notification
+                            </summary>
+                            <p className="mt-1.5 leading-relaxed text-slate-600">{el.official_wording}</p>
+                          </details>
                         )}
                         {(el.min_age || el.max_age) && (
                           <p className="text-xs text-slate-600">

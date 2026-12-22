@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getNotificationBySlug, getActiveAdvertisement, getSiteSettings } from "@/lib/data/public-queries";
 import { buildPageMetadata, buildCanonicalUrl, buildJsonLdArticle, isSafeExternalUrl } from "@/lib/seo/metadata";
 import { sanitizeRichHtml } from "@/lib/security/sanitize";
+import { sameText } from "@/lib/text";
 import {
   DEADLINE_TONE_CLASS,
   daysUntil,
@@ -133,8 +134,7 @@ export default async function NotificationDetailPage({
           ? n.total_vacancies.toLocaleString("en-IN")
           : n.vacancy_display_text,
     },
-    { label: "Qualification", value: n.qualification_summary },
-    { label: "Age limit", value: n.age_limit_summary },
+    // Qualification and age live in the Eligibility section; repeating them here doubled the page.
     { label: "Salary", value: n.salary_pay_scale },
     { label: "Location", value: locationLabel },
     { label: "Application mode", value: n.application_mode },
@@ -180,7 +180,42 @@ export default async function NotificationDetailPage({
 
   /* ---------- Sections present on this page (drives "On this page") ---------- */
   const typedEligibility = eligibility as EligibilityRow[];
+
+  /* ---------- Eligibility: one list, each fact said once ---------- */
+  type EligibilityLine = { key: string; label: string; text: string; exactWording?: string };
+  const postLines: EligibilityLine[] = typedEligibility
+    .map((el) => {
+      const official = (el.official_wording || el.educational_qualification || "").trim();
+      const plain = (el.simplified_explanation || "").trim();
+      return {
+        key: String(el.id),
+        label: el.post_name || "Requirement",
+        text: plain || official,
+        // The exact wording is only worth a second look when it differs from the plain version.
+        exactWording: plain && official && !sameText(plain, official) ? official : undefined,
+      };
+    })
+    .filter((line) => line.text);
+  const qualificationSummary = (n.qualification_summary || "").trim();
+  const eligibilityRows: EligibilityLine[] = [];
+  if (postLines.length > 1) {
+    // Per-post rows already cover the qualification, so the summary would only repeat them.
+    eligibilityRows.push(...postLines);
+  } else {
+    if (qualificationSummary) eligibilityRows.push({ key: "qualification", label: "Qualification", text: qualificationSummary });
+    const only = postLines[0];
+    if (only && !(qualificationSummary && sameText(only.text, qualificationSummary))) {
+      eligibilityRows.push({ ...only, label: qualificationSummary ? "Full requirements" : "Qualification" });
+    }
+  }
+  if (n.age_limit_summary) eligibilityRows.push({ key: "age", label: "Age limit", text: String(n.age_limit_summary) });
+  if (n.age_relaxation_summary) {
+    eligibilityRows.push({ key: "relaxation", label: "Age relaxation", text: String(n.age_relaxation_summary) });
+  }
   const typedVacancies = vacancies as VacancyRow[];
+  // Hide a column that no row fills, instead of repeating a placeholder down the table.
+  const vacancyHasCategory = typedVacancies.some((v) => v.category_name?.trim());
+  const vacancyHasPay = typedVacancies.some((v) => v.pay_level?.trim());
   const typedFees = fees as FeeRow[];
   const typedDocs = (documents as DocRow[])
     .map((doc) => ({ ...doc, url: doc.media_assets?.public_url || doc.external_url || null }))
@@ -193,7 +228,7 @@ export default async function NotificationDetailPage({
   const sections = [
     { id: "overview", label: "Overview", show: Boolean(n.short_description || n.full_description_html) },
     { id: "dates", label: "Important dates", show: timeline.length > 0 },
-    { id: "eligibility", label: "Eligibility", show: typedEligibility.length > 0 || Boolean(n.qualification_summary || n.age_limit_summary) },
+    { id: "eligibility", label: "Eligibility", show: eligibilityRows.length > 0 },
     { id: "vacancies", label: "Vacancies", show: typedVacancies.length > 0 },
     { id: "fees", label: "Application fee", show: typedFees.length > 0 },
     { id: "selection", label: "Selection process", show: Boolean(n.selection_process_html) },
@@ -411,54 +446,27 @@ export default async function NotificationDetailPage({
               </section>
             )}
 
-            {(typedEligibility.length > 0 || n.qualification_summary || n.age_limit_summary) && (
+            {eligibilityRows.length > 0 && (
               <section id="eligibility" className={SECTION_CARD}>
                 <h2 className={SECTION_TITLE}>Eligibility</h2>
-                <div className="space-y-4">
-                  {typedEligibility.map((el) => (
-                    <div key={el.id} className="space-y-3">
-                      {el.post_name && <h3 className="text-sm font-bold text-slate-900">{el.post_name}</h3>}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                            Official wording
-                          </p>
-                          <p className="text-sm text-slate-800">{el.official_wording || el.educational_qualification}</p>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200/70 bg-[#ecfdf5] p-4">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#047857] mb-1.5">
-                            In simple terms
-                          </p>
-                          <p className="text-sm text-slate-800">
-                            {el.simplified_explanation || el.educational_qualification}
-                          </p>
-                        </div>
-                      </div>
+                <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
+                  {eligibilityRows.map((row) => (
+                    <div key={row.key} className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-1 px-4 py-3">
+                      <dt className="font-semibold text-slate-700">{row.label}</dt>
+                      <dd className="text-slate-900">
+                        {row.text}
+                        {row.exactWording && (
+                          <details className="mt-2">
+                            <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-slate-800">
+                              Exact wording in the notification
+                            </summary>
+                            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{row.exactWording}</p>
+                          </details>
+                        )}
+                      </dd>
                     </div>
                   ))}
-                  {(n.qualification_summary || n.age_limit_summary) && (
-                    <dl className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
-                      {n.qualification_summary && (
-                        <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-1 px-4 py-3">
-                          <dt className="font-semibold text-slate-700">Qualification</dt>
-                          <dd className="text-slate-900">{n.qualification_summary}</dd>
-                        </div>
-                      )}
-                      {n.age_limit_summary && (
-                        <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-1 px-4 py-3">
-                          <dt className="font-semibold text-slate-700">Age limit</dt>
-                          <dd className="text-slate-900">{n.age_limit_summary}</dd>
-                        </div>
-                      )}
-                      {n.age_relaxation_summary && (
-                        <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-1 px-4 py-3">
-                          <dt className="font-semibold text-slate-700">Age relaxation</dt>
-                          <dd className="text-slate-900">{n.age_relaxation_summary}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  )}
-                </div>
+                </dl>
               </section>
             )}
 
@@ -470,20 +478,20 @@ export default async function NotificationDetailPage({
                     <thead className="bg-[#f8fafc] border-b border-slate-200 text-xs text-slate-500">
                       <tr>
                         <th scope="col" className="px-4 py-3 font-semibold">Post</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Category</th>
+                        {vacancyHasCategory && <th scope="col" className="px-4 py-3 font-semibold">Category</th>}
                         <th scope="col" className="px-4 py-3 font-semibold">Vacancies</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Pay level</th>
+                        {vacancyHasPay && <th scope="col" className="px-4 py-3 font-semibold">Pay</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {typedVacancies.map((v) => (
                         <tr key={v.id}>
                           <td className="px-4 py-3 font-medium text-slate-900">{v.post_name}</td>
-                          <td className="px-4 py-3 text-slate-700">{v.category_name}</td>
+                          {vacancyHasCategory && <td className="px-4 py-3 text-slate-700">{v.category_name || "—"}</td>}
                           <td className="px-4 py-3 font-semibold text-slate-900 tabular-nums">
-                            {v.vacancy_count ?? v.vacancy_note ?? "Refer to official notification"}
+                            {v.vacancy_count ?? v.vacancy_note ?? "—"}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">{v.pay_level || "Not specified"}</td>
+                          {vacancyHasPay && <td className="px-4 py-3 text-slate-600">{v.pay_level || "—"}</td>}
                         </tr>
                       ))}
                     </tbody>
@@ -695,9 +703,9 @@ export default async function NotificationDetailPage({
             )}
 
             <div className="rounded-[1.25rem] border border-emerald-200/70 bg-[#ecfdf5] p-5 space-y-3">
-              <p className="text-sm font-bold text-slate-900 leading-snug">Preparing for {n.post_name || "this exam"}?</p>
+              <p className="text-sm font-bold text-slate-900 leading-snug">Free mentor call</p>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Get a study plan and syllabus guidance from a mentor, free.
+                Get a study plan and syllabus guidance for this post. It costs nothing.
               </p>
               <a
                 href="#mentor"

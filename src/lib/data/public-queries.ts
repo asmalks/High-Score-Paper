@@ -378,7 +378,7 @@ export async function getNotificationBySlug(slug: string) {
     )
     .eq("slug", slug)
     .eq("publication_status", "published")
-    .is("archived_at", null)
+    // Archived notifications stay readable (with a "closed" notice); only lists drop them.
     .maybeSingle();
 
   if (!notification) return null;

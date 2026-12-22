@@ -181,7 +181,14 @@ export async function PATCH(
         input.publication_status === "published" && !beforeRow.published_at
           ? new Date().toISOString()
           : beforeRow.published_at,
-      archived_at: input.publication_status === "archived" ? new Date().toISOString() : null,
+      // A plain edit keeps an automatic archive (migration 0015); "Bring back" in Archiving soon un-archives.
+      archived_at:
+        input.publication_status === "archived"
+          ? new Date().toISOString()
+          : input.publication_status === "published" && beforeRow.auto_archived === true && beforeRow.archived_at
+            ? beforeRow.archived_at
+            : null,
+      auto_archived: input.publication_status === "published" && beforeRow.auto_archived === true && Boolean(beforeRow.archived_at),
       ...verificationAfterEdit(beforeRow, input),
       updated_by: admin.id,
     };

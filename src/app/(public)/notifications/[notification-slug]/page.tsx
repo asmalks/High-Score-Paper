@@ -229,6 +229,24 @@ export default async function NotificationDetailPage({
             ]}
             visible
           />
+          {n.archived_at && (
+            <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p>
+                <strong className="font-semibold">This recruitment has finished and is archived.</strong> The details below are kept for
+                reference and may not be updated again.
+              </p>
+              <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                {typedExams[0]?.exams?.slug && (
+                  <Link href={`/exams/${typedExams[0].exams.slug}`} className="font-semibold underline underline-offset-2 hover:text-amber-950">
+                    {typedExams[0].exams.title ?? "Exam"}: next cycle and preparation
+                  </Link>
+                )}
+                <Link href="/notifications?status=application_open" className="font-semibold underline underline-offset-2 hover:text-amber-950">
+                  See notifications open now
+                </Link>
+              </p>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">

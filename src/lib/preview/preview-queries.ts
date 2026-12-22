@@ -112,7 +112,7 @@ export function queryPreviewNotifications(filters: NotificationFilterParams = {}
 export function queryPreviewNotificationBySlug(slug: string) {
   const db = getPreviewDb();
   const n = db.notifications.find(
-    (item) => item.slug === slug && item.publication_status === "published" && !item.archived_at
+    (item) => item.slug === slug && item.publication_status === "published"
   );
   if (!n) return null;
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Download, Upload, Search, CheckSquare, Edit3 } from "lucide-react";
+import { ArchiveSchedulePanel } from "@/components/admin/ArchiveSchedulePanel";
 
 interface NotificationListItem {
   id: string;
@@ -14,6 +15,8 @@ interface NotificationListItem {
   total_vacancies: number | null;
   application_closing_date: string | null;
   source_organisation_name: string | null;
+  archived_at?: string | null;
+  auto_archived?: boolean;
 }
 
 export function NotificationsManagerClient() {
@@ -100,7 +103,9 @@ export function NotificationsManagerClient() {
   }
 
   const filtered = items.filter((item) => {
-    if (statusFilter !== "all" && item.publication_status !== statusFilter) return false;
+    // Auto-archived notifications stay "published" (their page is still readable) but count as archived here.
+    const effectiveStatus = item.publication_status === "published" && item.archived_at ? "archived" : item.publication_status;
+    if (statusFilter !== "all" && effectiveStatus !== statusFilter) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       return (
@@ -141,6 +146,8 @@ export function NotificationsManagerClient() {
 
       {message && <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-900">{message}</div>}
       {importReport && <div className="rounded-lg bg-slate-100 border border-slate-300 p-3 text-xs text-slate-800">{importReport}</div>}
+
+      <ArchiveSchedulePanel onChanged={load} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -220,6 +227,11 @@ export function NotificationsManagerClient() {
                     }`}>
                       {item.publication_status.replace("_", " ")}
                     </span>
+                    {item.publication_status === "published" && item.archived_at && (
+                      <span className="ml-1.5 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        {item.auto_archived ? "Auto-archived" : "Archived"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-700 capitalize">{item.lifecycle_status.replace(/_/g, " ")}</td>
                   <td className="px-4 py-3 text-xs text-slate-600">{item.application_closing_date ?? "TBA"}</td>

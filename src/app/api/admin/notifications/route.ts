@@ -23,7 +23,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("notifications")
       .select(
-        "id, title, slug, advertisement_number, jurisdiction_level, publication_status, lifecycle_status, total_vacancies, application_closing_date, source_organisation_name, published_at, updated_at, states(name), union_territories(name), organisations(name)"
+        "id, title, slug, advertisement_number, jurisdiction_level, publication_status, lifecycle_status, total_vacancies, application_closing_date, source_organisation_name, published_at, updated_at, archived_at, auto_archived, states(name), union_territories(name), organisations(name)"
       )
       .order("updated_at", { ascending: false });
 
@@ -86,7 +86,10 @@ export async function POST(req: NextRequest) {
       const updateFields: Record<string, unknown> = { updated_by: admin.id };
       if (body.publication_status) updateFields.publication_status = body.publication_status;
       if (body.lifecycle_status) updateFields.lifecycle_status = body.lifecycle_status;
-      if (body.publication_status === "archived") updateFields.archived_at = new Date().toISOString();
+      if (body.publication_status === "archived") {
+        updateFields.archived_at = new Date().toISOString();
+        updateFields.auto_archived = false;
+      }
 
       const { data: targets } = await supabase
         .from("notifications")

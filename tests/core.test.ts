@@ -24,6 +24,32 @@ describe("Security: HTML Sanitization & File Upload Validation", () => {
     expect(clean).toContain("<h2>Syllabus</h2>");
   });
 
+  it("strips script URLs, event handlers, embeds and inline styles", () => {
+    const clean = sanitizeRichHtml(
+      '<a href="javascript:alert(1)">x</a><a href=" JaVaScRiPt:alert(1)">y</a>' +
+        '<img src="x" onerror="alert(1)"><img src="data:text/html,<script>alert(1)</script>">' +
+        '<iframe src="https://evil.example"></iframe><svg><script>alert(1)</script></svg>' +
+        '<p style="position:fixed">t</p><style>body{display:none}</style><form action="/x"><input></form>',
+    );
+    expect(clean.toLowerCase()).not.toContain("javascript:");
+    expect(clean).not.toContain("onerror");
+    expect(clean).not.toContain("data:");
+    expect(clean).not.toMatch(/<(iframe|svg|script|style|form|input)/i);
+    expect(clean).not.toContain("style=");
+    expect(clean).toContain("<p>t</p>");
+  });
+
+  it("keeps the formatting editors use", () => {
+    const html =
+      '<h3 id="a">H</h3><table><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td colspan="2">1</td></tr></tbody></table>' +
+      '<a href="https://keralapsc.gov.in/x.pdf" target="_blank">PDF</a><img src="https://x.supabase.co/a.png" alt="a">';
+    const clean = sanitizeRichHtml(html);
+    expect(clean).toContain('<th scope="col">A</th>');
+    expect(clean).toContain('<td colspan="2">1</td>');
+    expect(clean).toContain('<a href="https://keralapsc.gov.in/x.pdf" target="_blank" rel="noopener noreferrer">PDF</a>');
+    expect(clean).toContain('<img src="https://x.supabase.co/a.png" alt="a" />');
+  });
+
   it("extracts headings and injects anchor IDs for Table of Contents", () => {
     const { html, headings } = extractHeadingsAndAddIds("<h2>Exam Pattern</h2><h3>Tier I</h3>");
     expect(headings).toHaveLength(2);

@@ -1,4 +1,4 @@
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "sanitize-html";
 
 const ALLOWED_TAGS = [
   "h2", "h3", "h4", "h5", "h6",
@@ -17,19 +17,26 @@ const ALLOWED_ATTR = [
   "class", "id", "colspan", "rowspan", "scope",
 ];
 
+// sanitize-html is plain JavaScript. The earlier DOMPurify setup pulled in jsdom,
+// which crashed Vercel's server functions on load.
 export function sanitizeRichHtml(dirtyHtml: string): string {
   if (!dirtyHtml) return "";
-  const clean = DOMPurify.sanitize(dirtyHtml, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
-    ADD_ATTR: ["target"],
-  });
-
-  // Enforce rel="noopener noreferrer" on target="_blank" links
-  return clean.replace(/<a\s+([^>]*target=["']_blank["'][^>]*)>/gi, (match, attrs) => {
-    if (/rel=/i.test(attrs)) return match;
-    return `<a ${attrs} rel="noopener noreferrer">`;
+  return sanitizeHtml(dirtyHtml, {
+    allowedTags: ALLOWED_TAGS,
+    allowedAttributes: { "*": ALLOWED_ATTR },
+    allowedSchemes: ["http", "https", "mailto", "tel"],
+    allowedSchemesAppliedToAttributes: ["href", "src"],
+    allowProtocolRelative: false,
+    disallowedTagsMode: "discard",
+    // Links that open a new tab must not hand the opener to the new page.
+    transformTags: {
+      a: (tagName, attribs) => {
+        if (attribs.target === "_blank") {
+          return { tagName, attribs: { ...attribs, rel: "noopener noreferrer" } };
+        }
+        return { tagName, attribs };
+      },
+    },
   });
 }
 

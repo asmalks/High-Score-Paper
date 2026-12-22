@@ -262,7 +262,7 @@ export function ListingFilters({
       </div>
 
       {/* Desktop panel */}
-      <aside aria-label="Filters" className="hidden lg:block bento-card p-6 h-fit sticky top-24">
+      <aside aria-label="Filters" className="hidden lg:block bento-card p-6 h-fit">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-[#059669]" aria-hidden="true" />

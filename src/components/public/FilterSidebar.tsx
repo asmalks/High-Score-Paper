@@ -184,7 +184,7 @@ export function FilterSidebar({
         </button>
       </div>
 
-      <aside className="hidden lg:block bento-card p-6 h-fit sticky top-24">
+      <aside className="hidden lg:block bento-card p-6 h-fit">
         <h2 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-[#059669]" />
           Filter Notifications

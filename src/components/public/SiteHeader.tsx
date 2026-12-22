@@ -46,30 +46,55 @@ function DesktopEntry({ entry, active }: { entry: MenuEntry; active: boolean }) 
     );
   }
 
-  const wide = entry.children.some((c) => c.hint);
+  return <DesktopDropdown entry={entry} labelClass={labelClass} />;
+}
+
+/**
+ * Opens on hover or keyboard focus. Picking an item (or the parent link, or Escape)
+ * closes it: client-side navigation keeps the pointer and focus where they were,
+ * so without this the menu stayed open on the new page. It opens again once the
+ * pointer leaves and comes back.
+ */
+function DesktopDropdown({ entry, labelClass }: { entry: MenuEntry; labelClass: string }) {
+  const [dismissed, setDismissed] = useState(false);
+  const children = entry.children ?? [];
+  const wide = children.some((c) => c.hint);
+
+  const dismiss = () => {
+    setDismissed(true);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+
   return (
-    <div className="relative group shrink-0">
+    <div
+      className="relative group shrink-0"
+      onMouseLeave={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") dismiss();
+      }}
+    >
       {/* "More" has no page of its own, so it opens the menu instead of navigating. */}
       {entry.id === "more" ? (
-        <button type="button" className={`${labelClass} cursor-pointer`}>
+        <button type="button" className={`${labelClass} cursor-pointer`} aria-haspopup="true">
           {entry.label}
           <ChevronDown className="h-3.5 w-3.5 opacity-50" />
         </button>
       ) : (
-        <Link href={entry.href} className={labelClass}>
+        <Link href={entry.href} className={labelClass} onClick={dismiss}>
           {entry.label}
           {entry.badge && <Badge text={entry.badge} />}
           <ChevronDown className="h-3.5 w-3.5 opacity-50" />
         </Link>
       )}
       <div
-        className={`hidden group-hover:block group-focus-within:block absolute top-full pt-3 z-50 ${
+        className={`${dismissed ? "hidden" : "hidden group-hover:block group-focus-within:block"} absolute top-full pt-3 z-50 ${
           entry.id === "more" ? "right-0" : "left-0"
         } ${wide ? "w-72" : "w-56"}`}
       >
         <div className="rounded-2xl border border-slate-100 bg-white shadow-xl p-2 space-y-0.5">
-          {entry.children.map((child) => (
-            <MenuItemLink key={child.label} link={child} />
+          {children.map((child) => (
+            <MenuItemLink key={child.label} link={child} onNavigate={dismiss} />
           ))}
         </div>
       </div>

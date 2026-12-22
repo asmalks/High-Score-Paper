@@ -59,9 +59,6 @@ export function QuickAlertsCard() {
       className="rounded-3xl bg-[#ecfdf5] border border-emerald-200/70 p-8 sm:p-11 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
     >
       <div className="lg:col-span-5 space-y-2.5">
-        <span className="inline-block rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#059669]">
-          Exam updates
-        </span>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
           Tell us which exam you&rsquo;re preparing for
         </h2>

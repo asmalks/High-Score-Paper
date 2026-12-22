@@ -227,7 +227,6 @@ export default async function NotificationDetailPage({
               { name: "Notifications", path: "/notifications" },
               { name: n.title, path: `/notifications/${n.slug}` },
             ]}
-            visible
           />
           {n.archived_at && (
             <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

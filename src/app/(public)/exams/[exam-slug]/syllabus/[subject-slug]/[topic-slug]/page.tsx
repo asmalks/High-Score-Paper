@@ -59,9 +59,6 @@ export default async function SyllabusTopicDetailPage({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <article className="lg:col-span-2 space-y-6">
             <header className="bento-card p-6 sm:p-8 space-y-3">
-              <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-                Syllabus Topic
-              </span>
               <h1 className="text-3xl font-extrabold text-slate-900">{String(topic.title)}</h1>
               <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                 {topic.official_syllabus_reference && <span>Official Ref: {String(topic.official_syllabus_reference)}</span>}

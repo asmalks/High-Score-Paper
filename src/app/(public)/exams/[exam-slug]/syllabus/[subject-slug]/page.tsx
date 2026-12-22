@@ -45,9 +45,6 @@ export default async function SyllabusSubjectPage({
       />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         <header className="bento-card p-6 sm:p-8 space-y-2">
-          <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-            Syllabus Subject
-          </span>
           <h1 className="text-3xl font-extrabold text-slate-900">{String(subject.title)}</h1>
           {subject.description && <p className="text-sm sm:text-base text-slate-500">{String(subject.description)}</p>}
           {subject.official_reference && (

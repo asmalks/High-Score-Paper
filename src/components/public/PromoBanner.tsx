@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Compass } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 interface PromoBannerProps {
   title?: string;
@@ -37,9 +37,6 @@ export function PromoBanner({
       />
 
       <div className="lg:col-span-7 relative space-y-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-50">
-          <Compass className="h-3.5 w-3.5" /> Guided Study Plan
-        </span>
         <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
           {title}
         </h2>

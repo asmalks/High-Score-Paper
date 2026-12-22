@@ -220,7 +220,6 @@ export default async function ExamRoadmapPage({ params }: { params: Promise<{ "e
                 : []),
               { name: name as string, path: `/exams/${ex.slug}` },
             ]}
-            visible
           />
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
             <div className="min-w-0 space-y-2.5">

@@ -55,9 +55,6 @@ export function LatestNotificationsBoard({
   return (
     <section className="space-y-10">
       <div className="text-center max-w-4xl mx-auto space-y-3">
-        <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-          Recruitment Updates
-        </span>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">{title}</h2>
         <p className="text-sm text-slate-500">{subtitle}</p>
 

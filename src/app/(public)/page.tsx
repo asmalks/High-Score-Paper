@@ -25,7 +25,7 @@ import {
   ArrowUpRight,
   Landmark,
   MapPin,
-  Sparkles,
+  BookOpen,
 } from "lucide-react";
 
 export const revalidate = 300;
@@ -160,10 +160,7 @@ export default async function HomePage() {
       {(!hero || hero.is_enabled) && (
         <section className="bg-white pt-16 pb-20 sm:pt-24 sm:pb-28">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#ecfdf5] border border-emerald-200/70 text-[#059669] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Kerala &amp; central government jobs · more states being added
-            </span>
+            <p className="text-sm font-medium text-slate-500">Kerala &amp; central government jobs · more states being added</p>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-slate-900 tracking-[-0.035em] leading-[1.06]">
               {rawTitle === DEFAULT_TITLE ? (
@@ -233,9 +230,6 @@ export default async function HomePage() {
         <section className="bg-[#f8fafc] py-20 sm:py-24" aria-labelledby="this-week-heading">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-12">
             <div className="text-center space-y-3">
-              <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-                This week
-              </span>
               <h2 id="this-week-heading" className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 What changed in government recruitment
               </h2>
@@ -271,9 +265,6 @@ export default async function HomePage() {
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="text-center space-y-3">
-            <span className="inline-block rounded-full bg-white/10 text-slate-300 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-              Browse by recruiter
-            </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Central and state recruitments
             </h2>
@@ -380,9 +371,6 @@ export default async function HomePage() {
         <section className="bg-[#f8fafc] py-20 sm:py-24">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-12">
             <div className="text-center space-y-3">
-              <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-                Resources
-              </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 Latest Guides &amp; Current Affairs
               </h2>
@@ -407,7 +395,7 @@ export default async function HomePage() {
                         {res.kind}
                       </span>
                       <div className="relative flex items-center gap-2 text-xs font-semibold text-slate-700/80">
-                        <Sparkles className="h-4 w-4" />
+                        <BookOpen className="h-4 w-4" aria-hidden="true" />
                         <span>Read Article</span>
                       </div>
                     </div>
@@ -447,9 +435,6 @@ export default async function HomePage() {
 
           <div className="space-y-8">
             <div className="space-y-2">
-              <span className="inline-block rounded-full bg-[#ecfdf5] text-[#059669] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-                FAQs
-              </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                 Got Questions?
               </h2>
